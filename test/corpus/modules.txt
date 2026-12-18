@@ -1,0 +1,215 @@
+===============================
+Import phases and contextual identifiers
+===============================
+
+import defer * as ns from "lib";
+import source source from "./plugin.wasm";
+import source from from "./from.wasm";
+import source from "./source";
+import defer = require("./defer");
+
+---
+
+(program
+  (import_statement
+    (import_clause
+      (namespace_import
+        (identifier)))
+    source: (string
+      (string_fragment)))
+  (import_statement
+    (import_clause
+      (identifier))
+    source: (string
+      (string_fragment)))
+  (import_statement
+    (import_clause
+      (identifier))
+    source: (string
+      (string_fragment)))
+  (import_statement
+    (import_clause
+      (identifier))
+    source: (string
+      (string_fragment)))
+  (import_statement
+    (import_require_clause
+      (identifier)
+      source: (string
+        (string_fragment)))))
+
+===============================
+Dynamic imports in TSX
+:language(tsx)
+===============================
+
+const load = () => import.defer("./app").then(run);
+const view = <App module={import.source(path)} />;
+
+---
+
+(program
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (arrow_function
+        parameters: (formal_parameters)
+        body: (call_expression
+          function: (member_expression
+            object: (call_expression
+              function: (import_phase_expression)
+              arguments: (arguments
+                (string
+                  (string_fragment))))
+            property: (property_identifier))
+          arguments: (arguments
+            (identifier))))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (jsx_self_closing_element
+        name: (identifier)
+        attribute: (jsx_attribute
+          (property_identifier)
+          (jsx_expression
+            (call_expression
+              function: (import_phase_expression)
+              arguments: (arguments
+                (identifier)))))))))
+
+===============================
+Attributes and type-only re-exports
+===============================
+
+import source plugin from "./plugin.wasm"
+  with { type: "webassembly", };
+export * from "data" with { type: "json" };
+export type * from "./lib";
+export type * as NS from "./lib";
+export type { A as B } from "lib" with { "resolution-mode": "require" };
+
+---
+
+(program
+  (import_statement
+    (import_clause
+      (identifier))
+    source: (string
+      (string_fragment))
+    (import_attribute
+      (object
+        (pair
+          key: (property_identifier)
+          value: (string
+            (string_fragment))))))
+  (export_statement
+    source: (string
+      (string_fragment))
+    (import_attribute
+      (object
+        (pair
+          key: (property_identifier)
+          value: (string
+            (string_fragment))))))
+  (export_statement
+    source: (string
+      (string_fragment)))
+  (export_statement
+    (namespace_export
+      (identifier))
+    source: (string
+      (string_fragment)))
+  (export_statement
+    (export_clause
+      (export_specifier
+        name: (identifier)
+        alias: (identifier)))
+    source: (string
+      (string_fragment))
+    (import_attribute
+      (object
+        (pair
+          key: (string
+            (string_fragment))
+          value: (string
+            (string_fragment)))))))
+
+===============================
+Type literals in ambient module attributes
+===============================
+
+declare module "*.data" with { type: "json" | "json5"; format?: Format } {
+  export const data: string;
+}
+
+---
+
+(program
+  (ambient_declaration
+    (module
+      name: (string
+        (string_fragment))
+      attributes: (object_type
+        (property_signature
+          name: (property_identifier)
+          type: (type_annotation
+            (union_type
+              (literal_type
+                (string
+                  (string_fragment)))
+              (literal_type
+                (string
+                  (string_fragment))))))
+        (property_signature
+          name: (property_identifier)
+          type: (type_annotation
+            (type_identifier))))
+      body: (statement_block
+        (export_statement
+          declaration: (lexical_declaration
+            (variable_declarator
+              name: (identifier)
+              type: (type_annotation
+                (predefined_type)))))))))
+
+===============================
+Import and export aliases in TSX
+:language(tsx)
+===============================
+
+import { type as T, source as S, type defer } from "lib";
+export { type as, type as as, type as as other };
+export import tools = require("tools");
+
+---
+
+(program
+  (import_statement
+    (import_clause
+      (named_imports
+        (import_specifier
+          name: (identifier)
+          alias: (identifier))
+        (import_specifier
+          name: (identifier)
+          alias: (identifier))
+        (import_specifier
+          name: (identifier))))
+    source: (string
+      (string_fragment)))
+  (export_statement
+    (export_clause
+      (export_specifier
+        name: (identifier))
+      (export_specifier
+        name: (identifier)
+        alias: (identifier))
+      (export_specifier
+        name: (identifier)
+        alias: (identifier))))
+  (export_statement
+    declaration: (import_statement
+      (import_require_clause
+        (identifier)
+        source: (string
+          (string_fragment))))))

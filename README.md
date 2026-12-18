@@ -1,13 +1,46 @@
 # tree-sitter-typescript
 
-[![CI][ci]](https://github.com/tree-sitter/tree-sitter-typescript/actions/workflows/ci.yml)
-[![discord][discord]](https://discord.gg/w7nTvsVJhm)
-[![matrix][matrix]](https://matrix.to/#/#tree-sitter-chat:matrix.org)
-[![crates][crates]](https://crates.io/crates/tree-sitter-typescript)
-[![npm][npm]](https://www.npmjs.com/package/tree-sitter-typescript)
-[![pypi][pypi]](https://pypi.org/project/tree-sitter-typescript)
+TypeScript and TSX grammars for [tree-sitter][]. This fork of
+[tree-sitter/tree-sitter-typescript](https://github.com/tree-sitter/tree-sitter-typescript)
+tracks the Microsoft TypeScript compiler. Both parsers currently target **language ABI 14**.
+The registry packages published by upstream do not include this branch's changes.
 
-TypeScript and TSX grammars for [tree-sitter][].
+## Module syntax
+
+The grammars support deferred and source imports, type-only star exports,
+re-export attributes and attribute types in ambient module declarations.
+
+```ts
+import defer * as feature from "./feature.js";
+import source plugin from "./plugin.wasm";
+const loaded = await import.source("./other.wasm");
+export type * as Types from "./types";
+export { default as data } from "./data.json" with { type: "json" };
+declare module "*.data" with { type: "json" | "json5" } {}
+```
+
+The optional `phase` field on an `import_statement` distinguishes a phase keyword
+from a default binding such as `import source from "pkg"`. Dynamic phase imports
+use a `call_expression` whose `function` is an `import_phase_expression` with a
+`phase` field. In ambient modules, `attributes` contains an `object_type`.
+
+## Development
+
+Use Node.js 22, npm, Python and a C/C++ toolchain. From the repository root run
+
+```sh
+npm ci
+npm run test:corpus
+npm test
+npm run test:differential
+```
+
+After changing [the shared grammar](common/define-grammar.js), run `npm run generate`
+and `npm run build:node` before testing. Commit both dialects' generated sources.
+The [differential test guide](test/differential/README.md) explains how to reproduce
+the Microsoft corpus comparison and review known differences.
+
+## Node.js bindings
 
 Because TSX and TypeScript are actually two different dialects, this module defines two grammars. Require them as follows:
 
@@ -21,13 +54,8 @@ For Javascript files with [flow] type annotations you can use the `tsx` parser.
 [tree-sitter]: https://github.com/tree-sitter/tree-sitter
 [flow]: https://flow.org/en/
 
-References
+## References
 
-- [TypeScript Language Spec](https://github.com/microsoft/TypeScript/blob/30cb20434a6b117e007a4959b2a7c16489f86069/doc/spec-ARCHIVED.md)
-
-[ci]: https://img.shields.io/github/actions/workflow/status/tree-sitter/tree-sitter-typescript/ci.yml?logo=github&label=CI
-[discord]: https://img.shields.io/discord/1063097320771698699?logo=discord&label=discord
-[matrix]: https://img.shields.io/matrix/tree-sitter-chat%3Amatrix.org?logo=matrix&label=matrix
-[npm]: https://img.shields.io/npm/v/tree-sitter-typescript?logo=npm
-[crates]: https://img.shields.io/crates/v/tree-sitter-typescript?logo=rust
-[pypi]: https://img.shields.io/pypi/v/tree-sitter-typescript?logo=pypi&logoColor=ffd242
+- [TypeScript compiler and tests, v7.1.2](https://github.com/microsoft/TypeScript/tree/v7.1.2/tsc)
+- [TypeScript 5.9 release notes](https://devblogs.microsoft.com/typescript/announcing-typescript-5-9/)
+- [TypeScript 7.1 release notes](https://devblogs.microsoft.com/typescript/announcing-typescript-7-1/)

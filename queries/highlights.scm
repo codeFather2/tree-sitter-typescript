@@ -19,6 +19,7 @@
 
 [ "abstract"
   "declare"
+  "defer"
   "enum"
   "export"
   "implements"
@@ -32,4 +33,5 @@
   "readonly"
   "override"
   "satisfies"
+  "source"
 ] @keyword

@@ -1,0 +1,43 @@
+name: TypeScript compatibility
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  differential:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Verify generated parsers and ABI
+        run: |
+          npm run generate
+          git diff --exit-code --stat -- typescript/src tsx/src
+          for dialect in typescript tsx; do
+            grep -qx '#define LANGUAGE_VERSION 14' "$dialect/src/parser.c"
+          done
+      - run: npm run test:corpus
+      - run: npm test
+      - run: npm run test:differential
+      - uses: actions/checkout@v4
+        with:
+          repository: microsoft/TypeScript
+          ref: 715a8bf8d11b6ffac48be74167ea8caefa09e7a7 # v7.1.2
+          path: examples/TypeScript
+          persist-credentials: false
+          sparse-checkout: |
+            tsc/testdata/tests/cases/compiler
+            tsc/testdata/tests/cases/conformance
+      - name: Compare Microsoft test cases
+        run: |
+          cases=examples/TypeScript/tsc/testdata/tests/cases
+          npm run test:differential -- --baseline test/differential/microsoft.txt "$cases/compiler" "$cases/conformance"
