@@ -7,6 +7,7 @@ module.exports = function defineGrammar(dialect) {
     externals: ($, previous) => previous.concat([
       $._function_signature_automatic_semicolon,
       $.__error_recovery,
+      $._resource_equals,
     ]),
 
     supertypes: ($, previous) => previous.concat([
@@ -38,10 +39,11 @@ module.exports = function defineGrammar(dialect) {
       ],
       [$.mapped_type_clause, $.primary_expression],
       [$.accessibility_modifier, $.primary_expression],
-      ['unary_void', $.expression],
+      ['unary', 'unary_void', $.expression],
       [$.extends_clause, $.primary_expression],
       ['unary', 'assign'],
       ['declaration', $.expression],
+      [$.using_declaration, $.primary_expression],
       [$.predefined_type, $.unary_expression],
       [$.type, $.flow_maybe_type],
       [$.tuple_type, $.array_type, $.pattern, $.type],
@@ -71,6 +73,12 @@ module.exports = function defineGrammar(dialect) {
     ]),
 
     conflicts: ($, previous) => previous.concat([
+      // In "await using of ..." the first 'of' can be a binding or the operator.
+      [$.using_declaration, $._iteration_resource, $._empty_async_resource],
+      [$._iteration_resource, $._empty_async_resource],
+      [$._for_header, $.expression],
+      [$.expression, $.await_expression, $.call_expression],
+      [$.expression, $.call_expression],
       // 'import source from "m"' vs 'import source from from "m"'.
       [$.import_statement, $._import_identifier],
       [$.import_statement, $._import_identifier, $.import_alias],
@@ -84,7 +92,6 @@ module.exports = function defineGrammar(dialect) {
       [$.call_expression, $.instantiation_expression, $.binary_expression],
       [$.call_expression, $.instantiation_expression, $.binary_expression, $.unary_expression],
       [$.call_expression, $.instantiation_expression, $.binary_expression, $.update_expression],
-      [$.call_expression, $.instantiation_expression, $.binary_expression, $.await_expression],
 
       // This appears to be necessary to parse a parenthesized class expression
       [$.class],
@@ -180,13 +187,19 @@ module.exports = function defineGrammar(dialect) {
       ),
 
       call_expression: $ => choice(
+        // Keep both a generic invocation and a comparison possible at '<'.
+        prec.dynamic(1, seq(
+          field('function', $.primary_expression),
+          field('type_arguments', $.type_arguments),
+          field('arguments', $.arguments),
+        )),
         prec('call', seq(
           field('function', choice($.expression, $.import)),
           field('type_arguments', optional($.type_arguments)),
           field('arguments', $.arguments),
         )),
         prec('call', seq(
-          field('function', $.import_phase_expression),
+          field('function', choice($.primary_expression, $.import_phase_expression)),
           field('arguments', $.arguments),
         )),
         prec('template_call', seq(
@@ -239,12 +252,77 @@ module.exports = function defineGrammar(dialect) {
 
       _constructor_non_null: $ => prec('member', seq($._constructor, '!')),
 
-      assignment_expression: $ => prec.right('assign', seq(
-        optional('using'),
-        field('left', choice($.parenthesized_expression, $._lhs_expression)),
-        '=',
-        field('right', $.expression),
+      // Unparenthesized assignments cannot be awaited, e.g. await using[i] = v.
+      await_expression: $ => prec('unary_void', seq(
+        'await',
+        choice(
+          $.primary_expression,
+          $.await_expression,
+          $.unary_expression,
+          $.update_expression,
+          $.new_expression,
+          $.instantiation_expression,
+          dialect === 'typescript' ? $.type_assertion : $._jsx_element,
+        ),
       )),
+
+      using_declaration: $ => seq(
+        optional(field('await', 'await')),
+        'using',
+        alias($._resource_binding, $.variable_declarator),
+        repeat(seq(',', alias($._next_resource_binding, $.variable_declarator))),
+        $._semicolon,
+      ),
+
+      // An initial '[' continues an indexed expression on the identifier using.
+      _resource_binding: $ => resourceBinding($, choice(
+        $.identifier, $.object_pattern, alias(choice('of', 'as', 'satisfies'), $.identifier),
+      )),
+
+      _next_resource_binding: $ => resourceBinding($, choice($.identifier, $._destructuring_pattern)),
+
+      for_statement: ($, previous) => choice(previous, seq(
+        'for', '(',
+        field('initializer', $.using_declaration),
+        field('condition', choice(seq($._expressions, ';'), $.empty_statement)),
+        optional(field('increment', $._expressions)),
+        ')',
+        field('body', $.statement),
+      )),
+
+      _for_header: ($, previous) => choice(previous, seq(
+        '(',
+        choice(
+          seq(
+            field('left', alias($._iteration_resource, $.using_declaration)),
+            field('operator', choice('in', 'of')),
+          ),
+          seq(
+            field('left', alias($._empty_async_resource, $.using_declaration)),
+            field('operator', 'of'),
+          ),
+          seq(field('left', $.await_expression), field('operator', 'in')),
+        ),
+        field('right', $._expressions),
+        ')',
+      )),
+
+      _iteration_resource: $ => choice(
+        seq('using', alias($._iteration_binding, $.variable_declarator)),
+        seq(field('await', 'await'), 'using', choice(
+          alias($._iteration_binding, $.variable_declarator),
+          alias($._of_binding, $.variable_declarator),
+        )),
+      ),
+
+      _empty_async_resource: $ => seq(field('await', 'await'), 'using'),
+
+      _of_binding: $ => field('name', alias('of', $.identifier)),
+
+      _iteration_binding: $ => seq(
+        field('name', choice($.identifier, $.object_pattern)),
+        optional(field('type', $.type_annotation)),
+      ),
 
       _augmented_assignment_lhs: ($, previous) => choice(previous, $.non_null_expression),
 
@@ -426,7 +504,7 @@ module.exports = function defineGrammar(dialect) {
       ),
 
       non_null_expression: $ => prec.left('unary', seq(
-        $.expression, '!',
+        choice($.primary_expression, $.expression), '!',
       )),
 
       variable_declarator: $ => choice(
@@ -562,6 +640,7 @@ module.exports = function defineGrammar(dialect) {
 
       declaration: ($, previous) => choice(
         previous,
+        $.using_declaration,
         $.function_signature,
         $.abstract_class_declaration,
         $.module,
@@ -1198,6 +1277,7 @@ module.exports = function defineGrammar(dialect) {
       _property_name: ($, previous) => choice(previous, alias('new', $.property_identifier)),
 
       _reserved_identifier: (_, previous) => choice(
+        'using',
         'declare',
         'namespace',
         'type',
@@ -1230,6 +1310,22 @@ module.exports = function defineGrammar(dialect) {
  */
 function commaSep1(rule) {
   return sepBy1(',', rule);
+}
+
+/**
+ * Match a declarator while preserving the boundary after a missing value.
+ *
+ * @param {GrammarSymbols} $
+ * @param {RuleOrLiteral} name
+ *
+ * @returns {SeqRule}
+ */
+function resourceBinding($, name) {
+  return seq(
+    field('name', name),
+    optional(field('type', $.type_annotation)),
+    optional(seq(alias($._resource_equals, '='), field('value', $.expression))),
+  );
 }
 
 /**

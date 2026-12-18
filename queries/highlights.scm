@@ -17,6 +17,8 @@
 
 ; Keywords
 
+(using_declaration "using" @keyword)
+
 [ "abstract"
   "declare"
   "defer"

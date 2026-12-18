@@ -3,9 +3,37 @@
 See the [grammar workflow](../../CONTRIBUTING.md) for the complete review
 process and a [single-file example](../../CONTRIBUTING.md#reproduce-and-test-a-change).
 Run `npm run test:differential` from the repository root after building the Node
-bindings. Each [module example](modules.mjs) runs independently as TS and TSX.
+bindings. Each [module example](modules.mjs) and
+[resource example](resource-cases.mjs) runs independently as TS and TSX.
 The compiler must agree with the example's expected result, and Tree-sitter
-must agree with the compiler.
+must agree with the compiler. JSX initializers have separate TS and TSX
+expectations.
+
+## Compare resource declarations
+
+For every file both parsers accept, the [structural check](resources.mjs)
+compares TypeScript resource lists with Tree-sitter `using_declaration` nodes.
+It checks declaration context, disposal mode, ordered bindings and the spans
+of names, types and values. Ranges use UTF-16 offsets and exclude trailing
+semicolons. A missing, extra or changed list fails the run independently of
+the syntax baseline. Files with no resource declarations guard against false
+positives. Recovery trees are checked in the [corpus](../corpus/resources.txt).
+
+To keep the same files and lists across two revisions, run the following
+after setting `cases` as shown below. Use the same comparison code for both
+parsers. The first command writes identities even if the old parser fails
+the structural checks. Inspect stderr and the exit status before using the
+file. The second command also checks newly accepted files.
+
+```sh
+node test/differential/run.mjs --list-resources --baseline test/differential/microsoft.txt \
+  "$cases/compiler" "$cases/conformance" > /tmp/ts-resource-lists.txt
+node test/differential/run.mjs --require-resources /tmp/ts-resource-lists.txt \
+  --baseline test/differential/microsoft.txt "$cases/compiler" "$cases/conformance"
+```
+
+Each line identifies a list by extension, virtual path and `start:end`.
+Losing a required list fails the check even if its file now has syntax errors.
 
 ## Compare the Microsoft corpus
 
@@ -46,7 +74,7 @@ even when the count improves. Record or link the decision in the PR.
 | `onlyCompiler` | TypeScript reported no syntactic diagnostics. Tree-sitter produced an error or missing node. |
 | `onlyTreeSitter` | Tree-sitter parsed the file without errors. TypeScript reported a syntactic diagnostic. |
 
-These counts measure agreement on syntax. Some Microsoft tests deliberately
+The baseline counts measure agreement on syntax errors. Some Microsoft tests deliberately
 contain invalid code. For example, TypeScript rejects named deferred imports
 during semantic checking, while the grammar rejects them during parsing.
 The grammar also accepts legacy import assertions for existing projects.

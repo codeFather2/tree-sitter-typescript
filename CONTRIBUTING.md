@@ -12,8 +12,8 @@ changes need both kinds of evidence.
 
 | What you need | Where to look |
 | --- | --- |
-| Expected concrete syntax trees (CSTs) | [Declarations](test/corpus/declarations.txt), [expressions and JSX](test/corpus/expressions.txt), [functions](test/corpus/functions.txt), [modules](test/corpus/modules.txt), [types](test/corpus/types.txt) |
-| Focused valid and invalid examples | [Module cases](test/differential/modules.mjs) and [comparison runner](test/differential/run.mjs) |
+| Expected concrete syntax trees (CSTs) | [Declarations](test/corpus/declarations.txt), [resources](test/corpus/resources.txt), [expressions and JSX](test/corpus/expressions.txt), [functions](test/corpus/functions.txt), [modules](test/corpus/modules.txt), [types](test/corpus/types.txt) |
+| Focused valid and invalid examples | [Module cases](test/differential/modules.mjs), [resource cases](test/differential/resource-cases.mjs) and [comparison runner](test/differential/run.mjs) |
 | Microsoft TypeScript 7.1.2 inputs | [Compiler](https://github.com/microsoft/TypeScript/tree/715a8bf8d11b6ffac48be74167ea8caefa09e7a7/tsc/testdata/tests/cases/compiler) and [conformance](https://github.com/microsoft/TypeScript/tree/715a8bf8d11b6ffac48be74167ea8caefa09e7a7/tsc/testdata/tests/cases/conformance) fixtures, [local checkout instructions](test/differential/README.md#compare-the-microsoft-corpus) |
 | Known disagreements | [Baseline](test/differential/microsoft.txt) and [how to read it](test/differential/README.md) |
 | Named fields, queries and edits | [Node regression tests](bindings/node/modules_test.js), [queries](queries/), [TS schema](typescript/src/node-types.json) and [TSX schema](tsx/src/node-types.json) |
@@ -205,8 +205,8 @@ the intended tree or recovery. A project maintainer must explicitly approve
 each new disagreement before it enters the baseline, even when the total falls.
 Record or link the decision and the affected paths in the PR. Repeat the
 check against the reviewed baseline.
-The runner compares acceptance. For example, a declaration parsed as an
-assignment can pass this check and still have the wrong CST.
+The runner compares acceptance and [resource declaration structure](test/differential/README.md#compare-resource-declarations).
+Other constructs still require separate CST checks.
 
 Commit the generated changes under `typescript/src` and `tsx/src`. From a clean
 checkout of the candidate, compare regenerated files with that commit.

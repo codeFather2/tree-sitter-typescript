@@ -54,6 +54,33 @@ from a default binding such as `import source from "pkg"`. Dynamic phase imports
 use a `call_expression` whose `function` is an `import_phase_expression` with a
 `phase` field. In ambient modules, `attributes` contains an `object_type`.
 
+## Resource declarations
+
+Both dialects expose `using` and `await using` as `using_declaration`.
+For example, `await using file = await open();` has an `await` field for
+disposal and an `await_expression` in the declarator's `value` field.
+In a classic `for` loop the declaration is the `initializer`. In a `for…of`
+loop it is the `left` field of `for_in_statement`. The loop's own `await`
+token remains separate.
+
+**CST migration.** Queries that treated resource declarations as assignments,
+sequences or await expressions should match the new node. To capture each
+simple binding and its optional type and initializer, use
+
+```scheme
+(using_declaration
+  (variable_declarator
+    name: (identifier) @binding
+    type: (type_annotation)? @type
+    value: (_)? @initializer))
+```
+
+Ordinary calls and indexed assignments such as `using();` and `using[i] = v;`
+keep their expression trees. The parser follows TypeScript's syntax phase.
+For example, `using x;` parses as a declaration even though the compiler
+reports a missing initializer during checking. The [resource corpus](test/corpus/resources.txt)
+shows both accepted forms and error recovery.
+
 ## Development
 
 Start with the [contributor guide](CONTRIBUTING.md) and [agent instructions](AGENTS.md).

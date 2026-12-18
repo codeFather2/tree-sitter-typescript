@@ -1,15 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const Parser = require('tree-sitter');
-
-// Include anonymous tokens and field names that node.toString() can omit.
-function snapshot(node) {
-  return {
-    type: node.type, named: node.isNamed, missing: node.isMissing, hasError: node.hasError,
-    start: node.startIndex, end: node.endIndex,
-    children: node.children.map((child, i) => [node.fieldNameForChild(i), snapshot(child)]),
-  };
-}
+const snapshot = require('./snapshot');
 
 for (const dialect of ['typescript', 'tsx']) {
   const language = require('./' + dialect);

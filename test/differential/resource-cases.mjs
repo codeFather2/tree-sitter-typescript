@@ -1,0 +1,61 @@
+// Fixtures include forms that TypeScript diagnoses only during checking.
+export const valid = [
+  'using x = f();',
+  'using outer = () => { using inner = f(); };',
+  'using a: T = f(), b = g();',
+  'using a: T = { value: 1 };',
+  'using x = f(), y = g();',
+  'using x = f(); const usingAgain = x;',
+  'using a = f(), x = /* restored */ g(); next();',
+  'using x = f(); next();',
+  'using x = /;/, y = /* note */ f();',
+  'using x\n= f();',
+  'using a = f(), [b] = g();',
+  'using as = open(); using satisfies = open();',
+  'using a = x < y ? f() : g();',
+  'using result = await obj!.get().open();',
+  'await using x = await get<T>().open();',
+  'using x = await f < y;',
+  'await (using[a] = null);',
+  'for (await using in xs) {}',
+  '/* 🎉 */ using ж: /* type */ T = f(), b = g(); const c = 1; await using d = h();',
+  'async function f() { await using x = await open(); }',
+  'using x = f()\nnext();',
+  'using x; async function f() { await using y; }',
+  'using /* note */ x = f();',
+  'using\nidentifier;',
+  'using /*\n*/ x = f();',
+  'using\rx = f();',
+  'using /*\u2028*/ x = f();',
+  'using /*\n*/(x);',
+  'async function f() { await\nusing x = f(); }',
+  'async function f() { await using\nx = f(); }',
+  'using(); using = f(); using.x = v; using [a] = null;',
+  'const using = f(); using.foo(); using[x] = y;',
+  'for (using of xs) {}',
+  'for (using of: null = null;;) break;',
+  'for (using of = null;;) break; for (using of;;) break;',
+  'async function f() { for (await using x = open();;) break; }',
+  'export using x = null; declare using y: null;',
+  'export await using x = null; declare await using y: null;',
+  'declare namespace N { using x: null; }',
+  'declare module "M" { await using y: null; }',
+  'export {}; await using a = null;',
+  'export {}; using [a] = null;',
+  ...['for', 'for await'].flatMap(loop =>
+    ['using x', 'await using x', 'await using of', 'await using'].map(binding =>
+      `async function f() { ${loop} (${binding} of xs) {} }`)),
+  ...['using', 'await using'].flatMap(prefix => [
+    `async function f() { for (${prefix} x in xs) {} }`,
+    `async function f() { for (${prefix} {} of xs) {} }`,
+  ]),
+];
+
+export const invalid = [
+  'using x = ; next();',
+  'using a = f(), x = /* missing */ ; next();',
+  'export {}; await using [a] = null;',
+  'async function f() { for (using of of xs) {} }',
+];
+
+export const jsx = 'using view = <View />;';

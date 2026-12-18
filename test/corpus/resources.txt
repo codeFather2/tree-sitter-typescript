@@ -1,0 +1,367 @@
+========================================
+Resource lists with types and multiple bindings
+:language(typescript)
+:language(tsx)
+========================================
+
+using a: T = f(), b = g();
+await using x = await open();
+
+---
+
+(program
+  (using_declaration
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation (type_identifier))
+      value: (call_expression function: (identifier) arguments: (arguments)))
+    (variable_declarator name: (identifier) value: (call_expression function: (identifier) arguments: (arguments))))
+  (using_declaration
+    (variable_declarator name: (identifier) value: (await_expression (call_expression function: (identifier) arguments: (arguments))))))
+
+========================================
+Resource iteration and disposal are independent
+:language(typescript)
+:language(tsx)
+========================================
+
+for (using x of xs) {}
+for await (using x of xs) {}
+for (await using x of xs) {}
+for await (await using of of xs) {}
+
+---
+
+(program
+  (for_in_statement
+    left: (using_declaration (variable_declarator name: (identifier)))
+    right: (identifier)
+    body: (statement_block))
+  (for_in_statement
+    left: (using_declaration (variable_declarator name: (identifier)))
+    right: (identifier)
+    body: (statement_block))
+  (for_in_statement
+    left: (using_declaration (variable_declarator name: (identifier)))
+    right: (identifier)
+    body: (statement_block))
+  (for_in_statement
+    left: (using_declaration (variable_declarator name: (identifier)))
+    right: (identifier)
+    body: (statement_block)))
+
+========================================
+Resource loop ambiguity
+:language(typescript)
+:language(tsx)
+========================================
+
+for (using of xs) {}
+for (await using of xs) {}
+for (using {} of xs) {}
+for (using x in xs) {}
+
+---
+
+(program
+  (for_in_statement left: (identifier) right: (identifier) body: (statement_block))
+  (for_in_statement left: (using_declaration) right: (identifier) body: (statement_block))
+  (for_in_statement
+    left: (using_declaration (variable_declarator name: (object_pattern)))
+    right: (identifier)
+    body: (statement_block))
+  (for_in_statement
+    left: (using_declaration (variable_declarator name: (identifier)))
+    right: (identifier)
+    body: (statement_block)))
+
+========================================
+Resource classic loop
+:language(typescript)
+:language(tsx)
+========================================
+
+for (using of: null = null;;) break;
+for (await using x = open();;) break;
+
+---
+
+(program
+  (for_statement
+    initializer: (using_declaration
+      (variable_declarator name: (identifier) type: (type_annotation (literal_type (null))) value: (null)))
+    condition: (empty_statement)
+    body: (break_statement))
+  (for_statement
+    initializer: (using_declaration (variable_declarator name: (identifier) value: (call_expression function: (identifier) arguments: (arguments))))
+    condition: (empty_statement)
+    body: (break_statement)))
+
+========================================
+Resource wrappers and absent values
+:language(typescript)
+:language(tsx)
+========================================
+
+export using x = null;
+declare await using y: null;
+using z;
+
+---
+
+(program
+  (export_statement declaration: (using_declaration (variable_declarator name: (identifier) value: (null))))
+  (ambient_declaration (using_declaration
+  (variable_declarator name: (identifier) type: (type_annotation (literal_type (null))))))
+  (using_declaration (variable_declarator name: (identifier))))
+
+========================================
+Resource keyword as an identifier
+:language(typescript)
+:language(tsx)
+========================================
+
+using(); using = f(); using.x = v; using [a] = null;
+
+---
+
+(program
+  (expression_statement (call_expression function: (identifier) arguments: (arguments)))
+  (expression_statement (assignment_expression left: (identifier) right: (call_expression function: (identifier) arguments: (arguments))))
+  (expression_statement (assignment_expression
+    left: (member_expression object: (identifier) property: (property_identifier))
+    right: (identifier)))
+  (expression_statement (assignment_expression
+    left: (subscript_expression object: (identifier) index: (identifier))
+    right: (null))))
+
+========================================
+Resource line breaks
+:language(typescript)
+:language(tsx)
+========================================
+
+using
+identifier;
+using /*
+*/ x = f();
+await
+using a = f();
+await using
+x = f();
+
+---
+
+(program
+  (expression_statement (identifier))
+  (expression_statement (identifier))
+  (expression_statement (identifier))
+  (comment)
+  (expression_statement (assignment_expression left: (identifier) right: (call_expression function: (identifier) arguments: (arguments))))
+  (using_declaration (variable_declarator name: (identifier) value: (call_expression function: (identifier) arguments: (arguments))))
+  (expression_statement (await_expression (identifier)))
+  (expression_statement (assignment_expression left: (identifier) right: (call_expression function: (identifier) arguments: (arguments)))))
+
+========================================
+Resource comments and semicolon insertion
+:language(typescript)
+:language(tsx)
+========================================
+
+using /* note */ x = f()
+next();
+
+---
+
+(program
+  (using_declaration (comment) (variable_declarator name: (identifier) value: (call_expression function: (identifier) arguments: (arguments))))
+  (expression_statement (call_expression function: (identifier) arguments: (arguments))))
+
+========================================
+Resource JSX initializer
+:language(tsx)
+========================================
+
+using view = <View />;
+
+---
+
+(program
+  (using_declaration (variable_declarator name: (identifier)
+    value: (jsx_self_closing_element name: (identifier)))))
+
+========================================
+Resource JSX initializer rejected in TS
+:language(typescript)
+========================================
+
+using view = <View />;
+
+---
+
+(program
+  (ERROR
+    (identifier)
+    (type_arguments (type_identifier) (MISSING ">"))
+    (regex_pattern)))
+
+========================================
+Resource missing value leaves next call intact
+:language(typescript)
+:language(tsx)
+========================================
+
+using x = ; next();
+
+---
+
+(program
+  (using_declaration (variable_declarator name: (identifier)) (ERROR))
+  (expression_statement (call_expression function: (identifier) arguments: (arguments))))
+
+========================================
+Resource awaited subscript is not a target
+:language(typescript)
+:language(tsx)
+========================================
+
+export {}; await using [a] = null;
+
+---
+
+(program
+  (export_statement (export_clause))
+  (expression_statement
+    (await_expression
+      (non_null_expression
+        (assignment_expression
+          left: (subscript_expression object: (identifier) index: (identifier))
+          right: (null))
+        (MISSING "!")))))
+
+========================================
+Resource repeated of without await
+:language(typescript)
+:language(tsx)
+========================================
+
+for (using of of xs) {}
+
+---
+
+(program
+  (for_in_statement
+    left: (identifier)
+    right: (identifier)
+    (ERROR (identifier))
+    body: (statement_block)))
+
+========================================
+Resource typed bindings in ambient blocks
+:language(typescript)
+:language(tsx)
+========================================
+
+declare namespace N { using x: null; }
+declare module "M" { await using y: null; }
+
+---
+
+(program
+  (ambient_declaration
+    (internal_module
+      name: (identifier)
+      body: (statement_block
+        (using_declaration
+          (variable_declarator name: (identifier) type: (type_annotation (literal_type (null))))))))
+  (ambient_declaration
+    (module
+      name: (string (string_fragment))
+      body: (statement_block
+        (using_declaration
+          (variable_declarator name: (identifier) type: (type_annotation (literal_type (null)))))))))
+
+========================================
+Resource awaited generic call and comparison
+:language(typescript)
+:language(tsx)
+========================================
+
+await using x = await get<T>().open();
+using x = await f < y;
+
+---
+
+(program
+  (using_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (await_expression
+        (call_expression
+          function: (member_expression
+            object: (call_expression
+              function: (identifier)
+              type_arguments: (type_arguments (type_identifier))
+              arguments: (arguments))
+            property: (property_identifier))
+          arguments: (arguments)))))
+  (using_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (binary_expression
+        left: (await_expression (identifier))
+        right: (identifier)))))
+
+========================================
+Resource valid initializer followed by a call
+:language(typescript)
+:language(tsx)
+========================================
+
+using x = f(); next();
+
+---
+
+(program
+  (using_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (call_expression function: (identifier) arguments: (arguments))))
+  (expression_statement (call_expression function: (identifier) arguments: (arguments))))
+
+========================================
+Resource awaited binding and parenthesized assignment
+:language(typescript)
+:language(tsx)
+========================================
+
+export {}; await using a = null;
+await (using[a] = null);
+
+---
+
+(program
+  (export_statement (export_clause))
+  (using_declaration (variable_declarator name: (identifier) value: (null)))
+  (expression_statement
+    (await_expression
+      (parenthesized_expression
+        (assignment_expression
+          left: (subscript_expression object: (identifier) index: (identifier))
+          right: (null))))))
+
+========================================
+Resource identifier before in
+:language(typescript)
+:language(tsx)
+========================================
+
+for (await using in xs) {}
+
+---
+
+(program
+  (for_in_statement
+    left: (await_expression (identifier))
+    right: (identifier)
+    body: (statement_block)))
