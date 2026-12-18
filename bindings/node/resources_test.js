@@ -62,8 +62,39 @@ for (const dialect of ['typescript', 'tsx']) {
     assert.deepEqual(captures('highlights', 'operator'), ['=', '=', '=']);
   });
 
+  test(dialect + ' preserves anonymous resource and logical tokens at their exact ranges', () => {
+    for (const space of ['\u00a0', '\ufeff', '\u2003', '\u3000']) {
+      for (const op of ['&&', '||']) {
+        const text = `await using x${space}=${space}a < b ${op} c > (d);`;
+        const root = parser.parse(text).rootNode;
+        assert.equal(root.hasError, false);
+        const decl = root.firstNamedChild;
+        const binding = decl.firstNamedChild;
+        const value = binding.childForFieldName('value');
+        for (const [node, token] of [
+          [decl.childForFieldName('await'), 'await'], [decl.child(1), 'using'],
+          [binding.child(1), '='], [value.childForFieldName('operator'), op],
+          [value.childForFieldName('left').childForFieldName('operator'), '<'],
+          [value.childForFieldName('right').childForFieldName('operator'), '>'],
+        ]) {
+          assert.equal(node.isNamed, false);
+          assert.equal(node.type, token);
+          assert.equal(node.text, token);
+          assert.equal(node.startIndex, text.indexOf(token));
+          assert.equal(node.endIndex, node.startIndex + token.length);
+        }
+      }
+    }
+  });
+
   test(dialect + ' stops recovery at the declaration terminator', () => {
-    for (const text of ['using x = ;', 'using x = f(), y = /* missing */ ;']) {
+    const split = parser.parse('export using\nx = f();').rootNode;
+    assert.equal(split.hasError, true);
+    assert.equal(split.descendantsOfType('using_declaration').length, 0);
+    assert.equal(split.lastNamedChild.text, 'x = f();');
+    assert.equal(split.lastNamedChild.hasError, false);
+    for (const text of ['using x = ;', 'using x = f(), y = /* missing */ ;',
+      'using x =\u00a0;', 'using x =\ufeff;']) {
       const root = parser.parse(text + ' next();').rootNode;
       assert.equal(root.hasError, true);
       assert.equal(root.firstNamedChild.type, 'using_declaration');
@@ -76,6 +107,18 @@ for (const dialect of ['typescript', 'tsx']) {
   test(dialect + ' reparses resource edits like a fresh parse in both directions', () => {
     // The marker denotes the insertion point in the original text.
     const edits = [
+      ['let /*|*/ {x} = f();', '\n'],
+      ['function f(){ return /*|*/ (x); }', '\n'],
+      ['for (using /*|*/ x of xs) {}', '\n'],
+      ['using /*|*/ in xs;', '\n'],
+      ['for (using| x of xs) {}', '\n'],
+      ['for (using x| of xs) {}', '\n'],
+      ['using| in_value = x;', ' /*\n*/'],
+      ['using x|= f();', '\u00a0'],
+      ['using x =\ufeff|; next();', 'f()'],
+      ['using result = a < b &| c > (d);', '&'],
+      ['await using x = await new Client()|;', '.connect()'],
+      ['await x|;', '++'],
       ['|using x = f();', 'await '],
       ['for| (await using x of xs) {}', ' await'],
       ['for (|using x of xs) {}', 'await '],

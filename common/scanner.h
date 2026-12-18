@@ -14,6 +14,9 @@ enum TokenType {
     FUNCTION_SIGNATURE_AUTOMATIC_SEMICOLON,
     ERROR_RECOVERY,
     RESOURCE_EQUALS,
+    RESOURCE_USING,
+    USING_AUTOMATIC_SEMICOLON,
+    RETURN_AUTOMATIC_SEMICOLON,
 };
 
 static void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
@@ -47,9 +50,21 @@ static bool is_line_break(int32_t c) {
     return c == '\n' || c == '\r' || c == 0x2028 || c == 0x2029;
 }
 
-static bool scan_whitespace_and_comments(TSLexer *lexer, bool *scanned_comment, bool *line_break) {
+// ECMAScript WhiteSpace and LineTerminator, independent of the C locale.
+static bool is_space(int32_t c) {
+    return (c >= '\t' && c <= '\r') || c == ' ' || c == 0x00a0 || c == 0x1680 ||
+           (c >= 0x2000 && c <= 0x200a) || is_line_break(c) || c == 0x202f ||
+           c == 0x205f || c == 0x3000 || c == 0xfeff;
+}
+
+static bool continues_identifier(int32_t c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+           c == '_' || c == '$' || c == '\\' || (c >= 0x80 && !is_space(c));
+}
+
+static bool scan_whitespace_and_comments(TSLexer *lexer, bool *line_break) {
     for (;;) {
-        while (iswspace(lexer->lookahead) || is_line_break(lexer->lookahead)) {
+        while (is_space(lexer->lookahead)) {
             *line_break |= is_line_break(lexer->lookahead);
             advance(lexer);
         }
@@ -62,9 +77,7 @@ static bool scan_whitespace_and_comments(TSLexer *lexer, bool *scanned_comment, 
                 while (lexer->lookahead != 0 && !is_line_break(lexer->lookahead)) {
                     advance(lexer);
                 }
-                *scanned_comment = true;
             } else if (lexer->lookahead == '*') {
-                *scanned_comment = true;
                 advance(lexer);
                 while (lexer->lookahead != 0) {
                     *line_break |= is_line_break(lexer->lookahead);
@@ -93,21 +106,43 @@ static bool scan_resource_equals(TSLexer *lexer) {
     advance(lexer);
     lexer->mark_end(lexer);
     lexer->result_symbol = RESOURCE_EQUALS;
-    bool comment = false, line_break = false;
-    return !scan_whitespace_and_comments(lexer, &comment, &line_break) || lexer->lookahead != ';';
+    bool line_break = false;
+    return !scan_whitespace_and_comments(lexer, &line_break) || lexer->lookahead != ';';
 }
 
-static bool scan_automatic_semicolon(TSLexer *lexer, const bool *valid_symbols, bool *scanned_comment) {
-    lexer->result_symbol = AUTOMATIC_SEMICOLON;
-    lexer->mark_end(lexer);
-
-    bool line_break = false;
-    while (iswspace(lexer->lookahead) || is_line_break(lexer->lookahead)) {
-        line_break |= is_line_break(lexer->lookahead);
-        skip(lexer);
+static bool scan_resource_using(TSLexer *lexer) {
+    for (const char *p = "using"; *p; ++p) {
+        if (lexer->lookahead != *p) {
+            return false;
+        }
+        advance(lexer);
     }
-    if (lexer->lookahead == '=' && valid_symbols[RESOURCE_EQUALS] && !valid_symbols[ERROR_RECOVERY]) {
-        return scan_resource_equals(lexer);
+    if (continues_identifier(lexer->lookahead)) {
+        return false;
+    }
+    lexer->mark_end(lexer);
+    lexer->result_symbol = RESOURCE_USING;
+    bool newline = false;
+    return scan_whitespace_and_comments(lexer, &newline) && !newline &&
+           (continues_identifier(lexer->lookahead) || lexer->lookahead == '{');
+}
+
+static bool scan_automatic_semicolon(TSLexer *lexer, const bool *valid_symbols, bool line_break) {
+    lexer->result_symbol = AUTOMATIC_SEMICOLON;
+    // Inspect comments only where the grammar restricts a line break.
+    // Otherwise let the internal lexer attach them before attempting ASI.
+    if (!line_break && lexer->lookahead == '/' && !valid_symbols[ERROR_RECOVERY] &&
+        (valid_symbols[USING_AUTOMATIC_SEMICOLON] || valid_symbols[RETURN_AUTOMATIC_SEMICOLON])) {
+        if (!scan_whitespace_and_comments(lexer, &line_break) || !line_break) {
+            return false;
+        }
+        if (valid_symbols[RETURN_AUTOMATIC_SEMICOLON]) {
+            lexer->result_symbol = RETURN_AUTOMATIC_SEMICOLON;
+            return true;
+        }
+        lexer->result_symbol = USING_AUTOMATIC_SEMICOLON;
+    } else if (!valid_symbols[AUTOMATIC_SEMICOLON] && !valid_symbols[FUNCTION_SIGNATURE_AUTOMATIC_SEMICOLON]) {
+        return false;
     }
     if (!line_break) {
         if (lexer->lookahead == 0) {
@@ -126,14 +161,10 @@ static bool scan_automatic_semicolon(TSLexer *lexer, const bool *valid_symbols, 
             }
             return true;
         }
-        if (lexer->lookahead != '/') {
-            return false;
-        }
+        return false;
     }
 
-    // A block comment can separate 'using' from the next statement.
-    // Keep the semicolon before the trivia so the comment stays in the CST.
-    if (!scan_whitespace_and_comments(lexer, scanned_comment, &line_break) || !line_break) {
+    if (!scan_whitespace_and_comments(lexer, &line_break)) {
         return false;
     }
 
@@ -166,7 +197,7 @@ static bool scan_automatic_semicolon(TSLexer *lexer, const bool *valid_symbols, 
             // the validity of a binary operator token.
         case '(':
         case '[':
-            if (valid_symbols[LOGICAL_OR]) {
+            if (valid_symbols[LOGICAL_OR] || lexer->result_symbol == USING_AUTOMATIC_SEMICOLON) {
                 return false;
             }
             break;
@@ -194,7 +225,7 @@ static bool scan_automatic_semicolon(TSLexer *lexer, const bool *valid_symbols, 
             }
             skip(lexer);
 
-            if (!iswalpha(lexer->lookahead)) {
+            if (!continues_identifier(lexer->lookahead)) {
                 return false;
             }
 
@@ -205,7 +236,7 @@ static bool scan_automatic_semicolon(TSLexer *lexer, const bool *valid_symbols, 
                 skip(lexer);
             }
 
-            if (!iswalpha(lexer->lookahead)) {
+            if (!continues_identifier(lexer->lookahead)) {
                 return false;
             }
             break;
@@ -348,13 +379,31 @@ static inline bool external_scanner_scan(void *payload, TSLexer *lexer, const bo
         return true;
     }
 
-    if (valid_symbols[AUTOMATIC_SEMICOLON] || valid_symbols[FUNCTION_SIGNATURE_AUTOMATIC_SEMICOLON]) {
-        bool scanned_comment = false;
-        bool ret = scan_automatic_semicolon(lexer, valid_symbols, &scanned_comment);
-        if (!ret && !scanned_comment && valid_symbols[TERNARY_QMARK] && lexer->lookahead == '?') {
-            return scan_ternary_qmark(lexer);
+    bool asi = valid_symbols[AUTOMATIC_SEMICOLON] || valid_symbols[FUNCTION_SIGNATURE_AUTOMATIC_SEMICOLON];
+    if (asi || valid_symbols[USING_AUTOMATIC_SEMICOLON] || valid_symbols[RETURN_AUTOMATIC_SEMICOLON] ||
+        valid_symbols[RESOURCE_EQUALS] || valid_symbols[RESOURCE_USING]) {
+        // Keep a zero-width ASI position before trivia. A resource token
+        // marks its own end before looking ahead across whitespace/comments.
+        lexer->mark_end(lexer);
+        bool line_break = false;
+        while (is_space(lexer->lookahead)) {
+            line_break |= is_line_break(lexer->lookahead);
+            skip(lexer);
         }
-        return ret;
+        if (!valid_symbols[ERROR_RECOVERY]) {
+            if (lexer->lookahead == '=' && valid_symbols[RESOURCE_EQUALS]) {
+                return scan_resource_equals(lexer);
+            }
+            if (lexer->lookahead == 'u' && valid_symbols[RESOURCE_USING] && (!asi || !line_break)) {
+                return scan_resource_using(lexer);
+            }
+        }
+        if (asi || valid_symbols[USING_AUTOMATIC_SEMICOLON] || valid_symbols[RETURN_AUTOMATIC_SEMICOLON]) {
+            if (valid_symbols[TERNARY_QMARK] && lexer->lookahead == '?') {
+                return scan_ternary_qmark(lexer);
+            }
+            return scan_automatic_semicolon(lexer, valid_symbols, line_break);
+        }
     }
     if (valid_symbols[TERNARY_QMARK]) {
         return scan_ternary_qmark(lexer);

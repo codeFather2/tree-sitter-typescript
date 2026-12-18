@@ -8,6 +8,9 @@ module.exports = function defineGrammar(dialect) {
       $._function_signature_automatic_semicolon,
       $.__error_recovery,
       $._resource_equals,
+      $._resource_using,
+      $._using_automatic_semicolon,
+      $._return_automatic_semicolon,
     ]),
 
     supertypes: ($, previous) => previous.concat([
@@ -43,7 +46,7 @@ module.exports = function defineGrammar(dialect) {
       [$.extends_clause, $.primary_expression],
       ['unary', 'assign'],
       ['declaration', $.expression],
-      [$.using_declaration, $.primary_expression],
+      [$._iteration_resource, $.primary_expression],
       [$.predefined_type, $.unary_expression],
       [$.type, $.flow_maybe_type],
       [$.tuple_type, $.array_type, $.pattern, $.type],
@@ -74,8 +77,10 @@ module.exports = function defineGrammar(dialect) {
 
     conflicts: ($, previous) => previous.concat([
       // In "await using of ..." the first 'of' can be a binding or the operator.
-      [$.using_declaration, $._iteration_resource, $._empty_async_resource],
       [$._iteration_resource, $._empty_async_resource],
+      [$.binary_expression, $._iteration_binding],
+      [$.binary_expression, $._next_resource_binding],
+      [$.binary_expression, $._of_binding],
       [$._for_header, $.expression],
       [$.expression, $.await_expression, $.call_expression],
       [$.expression, $.call_expression],
@@ -252,6 +257,24 @@ module.exports = function defineGrammar(dialect) {
 
       _constructor_non_null: $ => prec('member', seq($._constructor, '!')),
 
+      // Postfix operations on a primary or constructor bind inside await.
+      member_expression: ($, previous) => choice(previous, prec('member', seq(
+        field('object', $.new_expression),
+        choice('.', field('optional_chain', $.optional_chain)),
+        field('property', choice($.private_property_identifier, alias($.identifier, $.property_identifier))),
+      ))),
+
+      subscript_expression: ($, previous) => choice(previous, prec.right('member', seq(
+        field('object', $.new_expression),
+        optional(field('optional_chain', $.optional_chain)),
+        '[', field('index', $._expressions), ']',
+      ))),
+
+      update_expression: ($, previous) => choice(previous, prec.left('unary', seq(
+        field('argument', $.primary_expression),
+        field('operator', choice('++', '--')),
+      ))),
+
       // Unparenthesized assignments cannot be awaited, e.g. await using[i] = v.
       await_expression: $ => prec('unary_void', seq(
         'await',
@@ -266,24 +289,33 @@ module.exports = function defineGrammar(dialect) {
         ),
       )),
 
-      using_declaration: $ => seq(
-        optional(field('await', 'await')),
-        'using',
-        alias($._resource_binding, $.variable_declarator),
-        repeat(seq(',', alias($._next_resource_binding, $.variable_declarator))),
-        $._semicolon,
-      ),
+      // A line terminator inside a comment matters at restricted boundaries.
+      return_statement: ($, previous) => choice(previous, seq('return', $._return_automatic_semicolon)),
 
-      // An initial '[' continues an indexed expression on the identifier using.
-      _resource_binding: $ => resourceBinding($, choice(
-        $.identifier, $.object_pattern, alias(choice('of', 'as', 'satisfies'), $.identifier),
+      expression_statement: ($, previous) => choice(previous, seq(
+        choice(alias('using', $.identifier), alias($._await_using_identifier, $.await_expression)),
+        $._using_automatic_semicolon,
       )),
+
+      _await_using_identifier: $ => seq('await', alias('using', $.identifier)),
+
+      using_declaration: $ => seq($._resource_list, $._semicolon),
+
+      _classic_resource: $ => seq($._resource_list, ';'),
+
+      _resource_list: $ => choice($._iteration_resource, seq(
+        alias($._resource_using, 'using'),
+        alias($._of_binding, $.variable_declarator),
+        repeat(seq(',', alias($._next_resource_binding, $.variable_declarator))),
+      )),
+
+      _of_binding: $ => resourceBinding($, alias('of', $.identifier)),
 
       _next_resource_binding: $ => resourceBinding($, choice($.identifier, $._destructuring_pattern)),
 
       for_statement: ($, previous) => choice(previous, seq(
         'for', '(',
-        field('initializer', $.using_declaration),
+        field('initializer', alias($._classic_resource, $.using_declaration)),
         field('condition', choice(seq($._expressions, ';'), $.empty_statement)),
         optional(field('increment', $._expressions)),
         ')',
@@ -294,35 +326,39 @@ module.exports = function defineGrammar(dialect) {
         '(',
         choice(
           seq(
-            field('left', alias($._iteration_resource, $.using_declaration)),
-            field('operator', choice('in', 'of')),
+            field('left', choice(alias($._iteration_resource, $.using_declaration), $.await_expression)),
+            field('operator', 'in'),
+            field('right', $._expressions),
           ),
           seq(
-            field('left', alias($._empty_async_resource, $.using_declaration)),
+            field('left', choice(
+              alias($._iteration_resource, $.using_declaration),
+              alias($._empty_async_resource, $.using_declaration),
+            )),
             field('operator', 'of'),
+            field('right', $.expression),
           ),
-          seq(field('left', $.await_expression), field('operator', 'in')),
         ),
-        field('right', $._expressions),
         ')',
       )),
 
-      _iteration_resource: $ => choice(
-        seq('using', alias($._iteration_binding, $.variable_declarator)),
-        seq(field('await', 'await'), 'using', choice(
-          alias($._iteration_binding, $.variable_declarator),
-          alias($._of_binding, $.variable_declarator),
-        )),
+      // In "using of xs" the first of is an operator, not a binding.
+      _iteration_resource: $ => seq(
+        choice(
+          seq(alias($._resource_using, 'using'), alias($._iteration_binding, $.variable_declarator)),
+          seq(field('await', 'await'), alias($._resource_using, 'using'), choice(
+            alias($._iteration_binding, $.variable_declarator),
+            alias($._of_binding, $.variable_declarator),
+          )),
+        ),
+        repeat(seq(',', alias($._next_resource_binding, $.variable_declarator))),
       ),
 
-      _empty_async_resource: $ => seq(field('await', 'await'), 'using'),
+      _empty_async_resource: $ => seq(field('await', 'await'), alias($._resource_using, 'using')),
 
-      _of_binding: $ => field('name', alias('of', $.identifier)),
-
-      _iteration_binding: $ => seq(
-        field('name', choice($.identifier, $.object_pattern)),
-        optional(field('type', $.type_annotation)),
-      ),
+      _iteration_binding: $ => resourceBinding($, choice(
+        $.identifier, $.object_pattern, alias(choice('as', 'satisfies'), $.identifier),
+      )),
 
       _augmented_assignment_lhs: ($, previous) => choice(previous, $.non_null_expression),
 
@@ -1261,8 +1297,16 @@ module.exports = function defineGrammar(dialect) {
       ),
       readonly_type: $ => seq('readonly', $.type),
 
-      union_type: $ => prec.left(seq(optional($.type), '|', $.type)),
-      intersection_type: $ => prec.left(seq(optional($.type), '&', $.type)),
+      // A leading separator is legal, but splitting || or && inside a
+      // speculative type argument list must lose to the logical operator.
+      union_type: $ => prec.left(choice(
+        seq($.type, '|', $.type),
+        prec.dynamic(-2, seq('|', $.type)),
+      )),
+      intersection_type: $ => prec.left(choice(
+        seq($.type, '&', $.type),
+        prec.dynamic(-2, seq('&', $.type)),
+      )),
 
       function_type: $ => prec.left(seq(
         field('type_parameters', optional($.type_parameters)),
@@ -1276,8 +1320,9 @@ module.exports = function defineGrammar(dialect) {
       // 'new' can be a member name, but cannot stand alone as an expression.
       _property_name: ($, previous) => choice(previous, alias('new', $.property_identifier)),
 
-      _reserved_identifier: (_, previous) => choice(
+      _reserved_identifier: ($, previous) => choice(
         'using',
+        $._resource_using,
         'declare',
         'namespace',
         'type',
@@ -1323,7 +1368,7 @@ function commaSep1(rule) {
 function resourceBinding($, name) {
   return seq(
     field('name', name),
-    optional(field('type', $.type_annotation)),
+    optional(seq(optional('!'), field('type', $.type_annotation))),
     optional(seq(alias($._resource_equals, '='), field('value', $.expression))),
   );
 }

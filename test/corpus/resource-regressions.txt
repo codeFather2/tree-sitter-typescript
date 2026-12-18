@@ -1,0 +1,343 @@
+========================================
+Resource comparisons preserve logical operators
+:language(typescript)
+:language(tsx)
+========================================
+
+a < b && c > (d);
+a < b || c > (d);
+
+---
+
+(program
+  (expression_statement (binary_expression
+    left: (binary_expression left: (identifier) right: (identifier))
+    right: (binary_expression left: (identifier) right: (parenthesized_expression (identifier)))))
+  (expression_statement (binary_expression
+    left: (binary_expression left: (identifier) right: (identifier))
+    right: (binary_expression left: (identifier) right: (parenthesized_expression (identifier))))))
+
+========================================
+Resource generic calls retain type arguments
+:language(typescript)
+:language(tsx)
+========================================
+
+f<A & B>(v); f<A | B>(v);
+
+---
+
+(program
+  (expression_statement (call_expression
+    function: (identifier)
+    type_arguments: (type_arguments (intersection_type (type_identifier) (type_identifier)))
+    arguments: (arguments (identifier))))
+  (expression_statement (call_expression
+    function: (identifier)
+    type_arguments: (type_arguments (union_type (type_identifier) (type_identifier)))
+    arguments: (arguments (identifier)))))
+
+========================================
+Resource await binds after postfix operations
+:language(typescript)
+:language(tsx)
+========================================
+
+await new Client().connect();
+await new Client()[k];
+await x++; await x--;
+
+---
+
+(program
+  (expression_statement (await_expression (call_expression
+    function: (member_expression
+      object: (new_expression constructor: (identifier) arguments: (arguments))
+      property: (property_identifier))
+    arguments: (arguments))))
+  (expression_statement (await_expression (subscript_expression
+    object: (new_expression constructor: (identifier) arguments: (arguments))
+    index: (identifier))))
+  (expression_statement (await_expression (update_expression argument: (identifier))))
+  (expression_statement (await_expression (update_expression argument: (identifier)))))
+
+========================================
+Resource line break in let keeps a declaration
+:language(typescript)
+:language(tsx)
+========================================
+
+let /*
+*/ {x} = f();
+let /*
+*/ y = 1;
+
+---
+
+(program
+  (lexical_declaration (comment) (variable_declarator
+    name: (object_pattern (shorthand_property_identifier_pattern))
+    value: (call_expression function: (identifier) arguments: (arguments))))
+  (lexical_declaration (comment) (variable_declarator name: (identifier) value: (number))))
+
+========================================
+Resource identifier continuation after in
+:language(typescript)
+:language(tsx)
+========================================
+
+using
+in_value = x;
+using /*
+*/ instanceof2 = 1;
+
+---
+
+(program
+  (expression_statement (identifier))
+  (expression_statement (assignment_expression left: (identifier) right: (identifier)))
+  (expression_statement (identifier))
+  (comment)
+  (expression_statement (assignment_expression left: (identifier) right: (number))))
+
+========================================
+Resource nonbreaking space before equals
+:language(typescript)
+:language(tsx)
+========================================
+
+using x = f();
+
+---
+
+(program (using_declaration (variable_declarator name: (identifier) value: (call_expression function: (identifier) arguments: (arguments)))))
+
+========================================
+Resource iteration bindings and line break before of
+:language(typescript)
+:language(tsx)
+========================================
+
+for (using as of xs) {}
+for (using satisfies of xs) {}
+for (using x
+of xs) {}
+
+---
+
+(program
+  (for_in_statement left: (using_declaration (variable_declarator name: (identifier))) right: (identifier) body: (statement_block))
+  (for_in_statement left: (using_declaration (variable_declarator name: (identifier))) right: (identifier) body: (statement_block))
+  (for_in_statement left: (using_declaration (variable_declarator name: (identifier))) right: (identifier) body: (statement_block)))
+
+========================================
+Resource later checks preserve list shape
+:language(typescript)
+:language(tsx)
+========================================
+
+for (using x = f() of xs) {}
+for (using a,b of xs) {}
+using x!: T;
+
+---
+
+(program
+  (for_in_statement
+    left: (using_declaration (variable_declarator name: (identifier) value: (call_expression function: (identifier) arguments: (arguments))))
+    right: (identifier) body: (statement_block))
+  (for_in_statement
+    left: (using_declaration (variable_declarator name: (identifier)) (variable_declarator name: (identifier)))
+    right: (identifier) body: (statement_block))
+  (using_declaration (variable_declarator name: (identifier) type: (type_annotation (type_identifier)))))
+
+========================================
+Resource loop body and combined wrappers
+:language(typescript)
+:language(tsx)
+========================================
+
+for (;;) using x = f();
+export declare using y: T;
+
+---
+
+(program
+  (for_statement initializer: (empty_statement) condition: (empty_statement)
+    body: (using_declaration (variable_declarator name: (identifier) value: (call_expression function: (identifier) arguments: (arguments)))))
+  (export_statement declaration: (ambient_declaration
+    (using_declaration (variable_declarator name: (identifier) type: (type_annotation (type_identifier)))))))
+
+========================================
+Resource header rejects a split binding
+:language(typescript)
+:language(tsx)
+========================================
+
+for (using
+x of xs) {}
+
+---
+
+(program
+  (for_in_statement left: (identifier) (ERROR (identifier))
+    right: (identifier) body: (statement_block)))
+
+========================================
+Resource classic header requires a semicolon
+:language(typescript)
+:language(tsx)
+========================================
+
+for (using x = y
+true;) {}
+
+---
+
+(program
+  (for_statement
+    initializer: (using_declaration
+      (variable_declarator name: (identifier) (ERROR (identifier)) value: (true)))
+    condition: (empty_statement (MISSING ";"))
+    body: (statement_block)))
+
+========================================
+Resource of requires a single expression
+:language(typescript)
+:language(tsx)
+========================================
+
+for (using x of a,b) {}
+
+---
+
+(program
+  (for_in_statement
+    left: (using_declaration (variable_declarator name: (identifier)))
+    right: (identifier) (ERROR (identifier)) body: (statement_block)))
+
+========================================
+Resource export rejects a split declaration
+:language(typescript)
+:language(tsx)
+========================================
+
+export using
+x = f();
+
+---
+
+(program
+  (ERROR)
+  (expression_statement (identifier))
+  (expression_statement (assignment_expression
+    left: (identifier) right: (call_expression function: (identifier) arguments: (arguments)))))
+
+========================================
+Resource return stops at a multiline comment
+:language(typescript)
+:language(tsx)
+========================================
+
+function f(){ return /*
+*/ x; }
+
+---
+
+(program (function_declaration name: (identifier) parameters: (formal_parameters)
+  body: (statement_block (return_statement) (comment) (expression_statement (identifier)))))
+
+========================================
+Resource line comment stays inside the declaration
+:language(typescript)
+:language(tsx)
+========================================
+
+let x = 1 // foo
+y();
+
+---
+
+(program
+  (lexical_declaration (variable_declarator name: (identifier) value: (number)) (comment))
+  (expression_statement (call_expression function: (identifier) arguments: (arguments))))
+
+========================================
+Resource awaited identifier before a multiline comment
+:language(typescript)
+:language(tsx)
+========================================
+
+async function f(){await using /*
+*/ x=f();}
+
+---
+
+(program (function_declaration name: (identifier) parameters: (formal_parameters)
+  body: (statement_block (expression_statement (await_expression (identifier))) (comment)
+    (expression_statement (assignment_expression left: (identifier)
+      right: (call_expression function: (identifier) arguments: (arguments)))))))
+
+========================================
+Resource operators after a multiline comment
+:language(typescript)
+:language(tsx)
+========================================
+
+using /*
+*/ in xs; using /*
+*/ instanceof C;
+
+---
+
+(program
+  (expression_statement (binary_expression left: (identifier) (comment) right: (identifier)))
+  (expression_statement (binary_expression left: (identifier) (comment) right: (identifier))))
+
+========================================
+Resource comma expressions in iteration
+:language(typescript)
+:language(tsx)
+========================================
+
+for (using x of (a,b)) {}
+for (using x in a,b) {}
+
+---
+
+(program
+  (for_in_statement left: (using_declaration (variable_declarator name: (identifier)))
+    right: (parenthesized_expression (sequence_expression (identifier) (identifier))) body: (statement_block))
+  (for_in_statement left: (using_declaration (variable_declarator name: (identifier)))
+    right: (sequence_expression (identifier) (identifier)) body: (statement_block)))
+
+========================================
+Resource postfix update in a type assertion
+:language(typescript)
+========================================
+
+<number>temp++;
+
+---
+
+(program
+  (expression_statement (type_assertion
+    (type_arguments (predefined_type))
+    (update_expression argument: (identifier)))))
+
+========================================
+Resource type argument ambiguity with separate comparisons
+:language(typescript)
+:language(tsx)
+========================================
+
+f(g < A, B > +(7));
+
+---
+
+(program (expression_statement (call_expression
+  function: (identifier)
+  arguments: (arguments
+    (binary_expression left: (identifier) right: (identifier))
+    (binary_expression left: (identifier) right: (unary_expression
+      argument: (parenthesized_expression (number))))))))

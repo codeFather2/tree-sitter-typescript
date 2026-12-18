@@ -147,3 +147,24 @@ and correct declaration structure for all 163 original lists. A total of
 Confirm the declaration node and loop nesting, and whether to include all
 12 late-diagnostic cases in this change. The proposed scope includes them
 to preserve compatibility with the compiler's parsing phase.
+
+## Review follow-up
+
+Use a local dynamic penalty for speculative leading type separators. This
+keeps ordinary union and intersection arguments available without preferring
+a split logical operator. Let postfix operations on primaries and member
+access on constructed objects bind inside the unary operand of `await`.
+
+Use a stateless external keyword token with same-line lookahead even where
+ASI is disabled. Preserve the identifier alternative. Mark the end of the
+keyword or equals token before inspecting comments. Inspect a comment for
+a restricted line break only at the return and contextual using boundaries.
+Share resource lists between statements and loop headers. A classic loop
+requires a literal semicolon. The right operand of `of` is one expression,
+while `in` accepts a sequence. Keep the synchronous `of` ambiguity local.
+
+Check the loop child's field before classifying a header and track ambient
+and export wrappers independently. Compare the initializer's outer operator
+and chain of calls, accesses, parentheses, updates and awaits. The compiler
+projection remains specific to resource declarations. Compare full CSTs
+between parser revisions separately, including files with syntax errors.

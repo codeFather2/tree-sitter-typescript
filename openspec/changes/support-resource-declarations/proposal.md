@@ -39,5 +39,7 @@ parsers and node schemas, queries, corpus, Node and differential tests.
 Language ABI 15 stays fixed. No runtime disposal, type checking, optimization,
 CI, release or dependency changes are proposed.
 
-Implementation is pending maintainer review of the [syntax contract](specs/typescript-syntax/spec.md),
-[design](design.md) and [tasks](tasks.md).
+The maintainer approved the initial scope. The review follow-up extends
+the [syntax contract](specs/typescript-syntax/spec.md) and [design](design.md)
+to cover operator precedence, comment boundaries, iteration lists and
+initializer shape. See the [tasks](tasks.md) for verification evidence.

@@ -173,3 +173,64 @@ Recovery SHALL preserve the valid neighboring syntax.
   `of`
 - **AND** `for (using of xs) {}` parses without errors with identifier `using`
   in `left`
+
+### Requirement: Expression precedence around resource declarations
+
+TS and TSX SHALL preserve operator nesting in initializers and ordinary
+expressions. Generic calls SHALL remain distinct from logical expressions.
+
+#### Scenario: Logical operators join two comparisons
+
+- **WHEN** a statement or initializer contains `a < b && c > (d)` or `a < b || c > (d)`
+- **THEN** the outer binary operator joins two comparisons
+- **AND** `f<A & B>(v)` and `f<A | B>(v)` remain generic calls
+
+#### Scenario: Await covers a postfix chain
+
+- **WHEN** an async function awaits `new Client().connect()`, `new Client()[k]`, `x++` or `x--`
+- **THEN** the complete call, index or update is inside the `await_expression`
+- **AND** `await (x = y)` retains a parenthesized assignment
+
+### Requirement: Resource boundaries and iteration lists
+
+TS and TSX SHALL apply the same-line restriction between `using` and the
+first binding in statements and loop headers. Other whitespace and comment
+boundaries SHALL preserve the following distinctions.
+
+#### Scenario: A comment includes a line terminator
+
+- **WHEN** a multiline comment with a line break separates `let` from `{x} = f();`
+- **THEN** the result is one lexical declaration
+- **AND** the same comment between `return` and `x;` ends the return statement
+- **AND** a trailing line comment in `let x = 1 // foo\ny();` stays in the declaration
+
+#### Scenario: An identifier starts with an operator name
+
+- **WHEN** a line terminator separates `using` from `in_value = x;` or `instanceof2 = x;`
+- **THEN** the assignment starts a new statement
+- **AND** the operators in `using /*\n*/ in xs;` and `using /*\n*/ instanceof C;` continue the expression
+
+#### Scenario: Unicode whitespace surrounds the equals sign
+
+- **WHEN** U+00A0 or U+FEFF occurs next to `=` in `using x = f();`
+- **THEN** the anonymous token spans exactly `=`
+- **AND** if the initializer is missing, `next();` after the semicolon remains separate
+
+#### Scenario: Loop delimiters and line breaks
+
+- **WHEN** the loop header is `(using x\nof xs)`
+- **THEN** the declaration in `left` binds `x` and the operator is `of`
+- **AND** `(using\nx of xs)`, `(await using /*\n*/ x of xs)` and `(using x = y\ntrue;)` have syntax errors
+- **AND** `(using x of a,b)` has a syntax error while `(using x of (a,b))` and `(using x in a,b)` parse
+
+#### Scenario: Bindings subject to later checks
+
+- **WHEN** the loop header is `(using as of xs)`, `(using satisfies of xs)`, `(using x = f() of xs)` or `(using a,b of xs)`
+- **THEN** the declaration preserves the named bindings and any initializer in source order
+- **AND** the statement `using x!: T;` retains the binding and its type
+
+#### Scenario: A loop body or combined wrapper contains a declaration
+
+- **WHEN** a resource declaration occurs in a loop body or under `export declare`
+- **THEN** the structural check distinguishes the body from the header and verifies both wrapper modifiers
+- **AND** the check detects missing anonymous keywords and incorrect nesting of calls and awaited expressions even when binding ranges match
