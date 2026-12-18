@@ -10,14 +10,7 @@ on:
       - "*/src/**"
       - "bindings/**"
       - "binding.gyp"
-  pull_request:
-    paths:
-      - "scripts.js"
-      - "common/*"
-      - "*/grammar.js"
-      - "*/src/**"
-      - "bindings/**"
-      - "binding.gyp"
+  workflow_dispatch:
 
 concurrency:
   group: ${{github.workflow}}-${{github.ref}}

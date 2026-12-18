@@ -1,6 +1,9 @@
 name: TypeScript compatibility
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
 
 permissions:
   contents: read
