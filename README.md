@@ -2,8 +2,14 @@
 
 TypeScript and TSX grammars for [tree-sitter][]. This fork of
 [tree-sitter/tree-sitter-typescript](https://github.com/tree-sitter/tree-sitter-typescript)
-tracks the Microsoft TypeScript compiler. Both parsers currently target **language ABI 14**.
+tracks the Microsoft TypeScript compiler. Both parsers currently target **language ABI 15**.
 The registry packages published by upstream do not include this branch's changes.
+
+Use a runtime that accepts language ABI 15. The Node.js tests use
+`tree-sitter` 0.25.1 and the parsers are generated with `tree-sitter-cli` 0.26.6.
+Consumers using a runtime capped at ABI 14 must upgrade before loading this branch.
+The JavaScript base grammar stays at 0.23.1 as a development dependency.
+The npm override covers its optional peer because generation only reads its grammar.
 
 ## Module syntax
 

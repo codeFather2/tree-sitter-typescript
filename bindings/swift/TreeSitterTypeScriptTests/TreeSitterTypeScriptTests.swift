@@ -7,6 +7,7 @@ final class TreeSitterTypeScriptTests: XCTestCase {
     func testCanLoadTypeScriptGrammar() throws {
         let parser = Parser()
         let language = Language(language: tree_sitter_typescript())
+        XCTAssertEqual(language.ABIVersion, 15)
         XCTAssertNoThrow(try parser.setLanguage(language),
                          "Error loading TypeScript grammar")
     }
@@ -14,6 +15,7 @@ final class TreeSitterTypeScriptTests: XCTestCase {
     func testCanLoadTSXGrammar() throws {
         let parser = Parser()
         let language = Language(language: tree_sitter_tsx())
+        XCTAssertEqual(language.ABIVersion, 15)
         XCTAssertNoThrow(try parser.setLanguage(language),
                          "Error loading TSX grammar")
     }

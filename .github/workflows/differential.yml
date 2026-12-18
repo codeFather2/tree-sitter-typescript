@@ -6,6 +6,15 @@ permissions:
   contents: read
 
 jobs:
+  swift:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: swift test
+
   differential:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -23,7 +32,7 @@ jobs:
           npm run generate
           git diff --exit-code --stat -- typescript/src tsx/src
           for dialect in typescript tsx; do
-            grep -qx '#define LANGUAGE_VERSION 14' "$dialect/src/parser.c"
+            grep -qx '#define LANGUAGE_VERSION 15' "$dialect/src/parser.c"
           done
       - run: npm run test:corpus
       - run: npm test
