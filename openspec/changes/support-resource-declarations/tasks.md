@@ -42,3 +42,14 @@ active until the implementation has been reviewed.
 - [x] 4.5 Review all changed paths, virtual files and directions. Link a CST or recovery test and explanation for each of the 23 targeted removals. Investigate any other change. Obtain explicit project maintainer approval before adding any new disagreement.
 - [x] 4.6 Rerun the full comparison against the reviewed baseline. Verify ABI 15 and clean regeneration against committed `typescript/src` and `tsx/src` using the [verification commands](../../../CONTRIBUTING.md#verification).
 - [ ] 4.7 Record evidence in this change and the PR, run `openspec validate --all --strict --no-interactive` and follow the project's review and archive process.
+
+## 5. Review follow-up
+
+See the [review report](review.md) for reproduction, commands, versions,
+results and limitations, and the [CST manifest](cst-changes.tsv) for changed
+virtual paths. The original implementation evidence above remains historical.
+
+- [x] 5.1 Reproduce R1–R8 on `f3f048f` in both dialects and strengthen the resource projection before editing the grammar.
+- [x] 5.2 Correct logical comparisons, comment handling, await precedence, header boundaries, Unicode whitespace and iteration lists. Cover the competing forms and incremental edits.
+- [x] 5.3 Verify the 394 focused comparisons, 303 corpus parses, 26 Node tests and all 201 resource lists with no baseline changes. Regenerate both ABI 15 parsers against `0773c76`.
+- [x] 5.4 Compare all 15,983 Microsoft virtual sources against both bases. Review 354 and 145 changed trees respectively. Validate the OpenSpec changes.
