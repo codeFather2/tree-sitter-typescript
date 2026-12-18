@@ -3,15 +3,65 @@ name: GitHub Release
 on:
   push:
     tags: ["*"]
+  workflow_dispatch:
 
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
 
 jobs:
-  github:
-    uses: tree-sitter/workflows/.github/workflows/release.yml@dca539e07998ac429e185349d3dd194d2c7418d3
-    with:
-      generate: true
-      abi-version: 15
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ github.event_name == 'push' && github.ref_name || format('preview-{0}', github.sha) }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Zig and LLVM tools
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --location --retry 3 -o zig.tar.xz https://ziglang.org/download/0.14.0/zig-linux-x86_64-0.14.0.tar.xz
+          echo '473ec26806133cf4d1918caf1a410f8403a13d979726a9045b421b685031a982  zig.tar.xz' | sha256sum -c -
+          tar -xf zig.tar.xz
+          echo "$PWD/zig-linux-x86_64-0.14.0" >> "$GITHUB_PATH"
+          if [[ ! -x /usr/lib/llvm-18/bin/llvm-readobj ]]; then
+            sudo apt-get update
+            sudo apt-get install -y llvm-18
+          fi
+          echo /usr/lib/llvm-18/bin >> "$GITHUB_PATH"
+      - name: Build libraries, source archive and SHA-256 checksums
+        run: bash scripts/build-release.sh "$VERSION"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-assets
+          path: dist/${{ env.VERSION }}/
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-assets
+          path: assets
+      - run: sha256sum -c SHA256SUMS
+        working-directory: assets
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: assets/*
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" assets/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes

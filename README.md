@@ -11,6 +11,30 @@ Consumers using a runtime capped at ABI 14 must upgrade before loading this bran
 The JavaScript base grammar stays at 0.23.1 as a development dependency.
 The npm override covers its optional peer because generation only reads its grammar.
 
+## Release builds
+
+Each native archive contains the TypeScript and TSX shared libraries, their C
+headers and the MIT license. Load the libraries with a Tree-sitter runtime that
+supports ABI 15. The exported functions are `tree_sitter_typescript` and
+`tree_sitter_tsx`.
+
+| Platform | Architectures | Libraries | Archive |
+| --- | --- | --- | --- |
+| Linux (glibc 2.17+) | x64, arm64 | `.so` | `.tar.gz` |
+| Windows | x64, arm64 | `.dll` | `.zip` |
+| macOS | x64, arm64 | `.dylib` | `.tar.gz` |
+
+The release also includes two WebAssembly modules and a `-source.tar.gz` archive
+with the generated C parsers. Download `SHA256SUMS` alongside the assets and
+run `sha256sum -c SHA256SUMS --ignore-missing` with GNU coreutils to verify them.
+
+The [release workflow](.github/workflows/release.yml) cross-compiles on Linux.
+A manual run produces a downloadable `release-assets` artifact. Pushing a tag
+creates a GitHub Release. Neither path publishes to package registries.
+To build locally from a clean checkout, install Zig 0.14.0, LLVM tools, zip,
+tar and GNU coreutils, then run `npm ci` and `bash scripts/build-release.sh preview`.
+Use a fresh output name for each build under `dist/`.
+
 ## Module syntax
 
 The grammars support deferred and source imports, type-only star exports,
