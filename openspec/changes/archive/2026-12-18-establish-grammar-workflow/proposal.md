@@ -21,6 +21,7 @@ None.
 
 ## Impact
 
-Repository instructions, contributor documentation, OpenSpec configuration and
-the pull request template change. Parser behavior, generated sources, CI triggers
-and package dependencies stay the same.
+This assessment covers only `establish-grammar-workflow` (commit `3b18583`).
+It changes repository instructions, contributor documentation, OpenSpec
+configuration and the pull request template. The ABI migration, parser updates,
+CI trigger changes and dependency updates belong to earlier commits on the branch.

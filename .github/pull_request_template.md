@@ -8,18 +8,20 @@
 
 <!-- Link the test and Microsoft fixture or include the minimal example and compiler result. -->
 
-- [ ] Linked corpus case and matching TypeScript compiler result or Microsoft fixture, including JS/JSX where applicable
-- [ ] Reproduced the bug on the base revision and covered competing interpretations where relevant
-- [ ] Checked shared syntax in TS and TSX, explicitly marked dialect-specific cases
+- [ ] Linked corpus case and pinned compiler result or matching Microsoft fixture, including JS/JSX where applicable
+- [ ] Reproduced the bug on the base revision, tested competing interpretations and paired any rejection or recovery with the nearest valid form
+- [ ] Used both `:language(typescript)` and `:language(tsx)` for shared cases and only the applicable marker for each dialect-specific case
 - [ ] Verified affected CST nodes, fields and query captures
-- [ ] Compared incremental and fresh parses for scanner or ambiguity changes
+- [ ] For scanner or ambiguity changes, reparsed with the edited previous tree and matched the fresh CST, including fields and `hasError`
 
 ## A/B results for non-functional changes and optimizations
 
-<!-- Include both revisions, host, tool versions, flags, exact inputs and commands.
+<!-- Applies to non-functional work affecting the generated parser, speed, size or
+     memory use. Documentation-only and CI-only changes are exempt.
+     Use identical inputs. Identify both revisions, host, tool versions, flags, inputs and commands.
      Report medians from at least five measured runs per variant after warm-up.
      One observation per variant suffices for deterministic metrics.
-     Use absolute change when A is zero. -->
+     Report percentage change for nonzero A, otherwise B minus A in the original units. -->
 
 | Comparison | Details |
 | --- | --- |
@@ -34,10 +36,11 @@
 
 ## Grammar verification
 
-- [ ] Both generated parsers reproduce with the locked CLI and use ABI 15
+- [ ] Regenerated files match committed `typescript/src` and `tsx/src` with the locked CLI and ABI 15
 - [ ] Rebuilt the Node binding and ran lint, corpus, Node and focused differential checks
 - [ ] Ran both pinned Microsoft suites and reviewed individual baseline additions and removals
-- [ ] Linked separate approval for any new compiler disagreements
-- [ ] Updated OpenSpec tasks and ran strict validation
+- [ ] Explained each removed case and linked a test confirming its intended CST or recovery
+- [ ] Recorded or linked explicit project maintainer approval for every new baseline entry
+- [ ] Recorded verification results in OpenSpec tasks and ran strict validation
 
 <!-- Summarize results, changed baseline entries and any checks that could not run. -->

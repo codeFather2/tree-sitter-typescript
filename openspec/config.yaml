@@ -6,15 +6,17 @@ context: |
   Use the TypeScript compiler pinned in package-lock.json as the syntax reference.
   Distinguish acceptance, CST structure and diagnostics reported during checking.
   Read AGENTS.md, CONTRIBUTING.md and openspec/specs/grammar-workflow/spec.md.
+  The typescript-syntax capability covers TS and TSX, including inherited JS and JSX.
   The differential test assets and the Microsoft checkout instructions are in test/differential/.
 
 rules:
   proposal:
     - Identify affected dialects, the base behavior and whether the change affects syntax, non-functional properties or both.
   specs:
-    - Use observable scenarios with actual source snippets for syntax and the expected CST nodes and fields.
-    - For non-functional changes describe the property to measure and the behavior to preserve.
+    - Use typescript-syntax for language behavior. Give real source snippets, dialects, expected CST nodes and fields.
+    - For pure parser optimizations use parser-performance with the metric, comparison and preserved behavior. Archive one-off goals with --skip-specs only when no permanent requirements change.
   design:
-    - Explain relevant ambiguities, scanner state, incremental parsing and compatibility with existing queries.
+    - Where applicable, explain ambiguities, scanner state, incremental parsing and query compatibility.
   tasks:
-    - Include the applicable corpus, compiler, generation, incremental and A/B checks from the grammar workflow.
+    - Include the applicable corpus, compiler, generation and incremental checks. Record results before closing tasks.
+    - Include A/B evidence for non-functional work affecting the generated parser, speed, size or memory. Exempt documentation-only and CI-only work.

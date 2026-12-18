@@ -36,9 +36,10 @@ number of files with syntactic diagnostics, and one line per disagreement.
 CI fails on any change, including the disappearance of a known difference.
 Use the same command without `--baseline test/differential/microsoft.txt` to
 print all differences. That mode exits with status 1 when differences exist.
-Review the changed cases by path and direction. Include resolved cases in
-the PR summary. New disagreements need separate approval before updating the
-baseline, even when the total count improves.
+Review the changed cases by path and direction. Explain each removal in the
+PR and link a test confirming the intended tree or recovery. A project maintainer
+must explicitly approve each new disagreement before it enters the baseline,
+even when the count improves. Record or link the decision in the PR.
 
 | Label | Meaning |
 | --- | --- |

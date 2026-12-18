@@ -58,9 +58,12 @@ use a `call_expression` whose `function` is an `import_phase_expression` with a
 
 Start with the [contributor guide](CONTRIBUTING.md) and [agent instructions](AGENTS.md).
 The [OpenSpec workflow](openspec/specs/grammar-workflow/spec.md) defines the
-review requirements. Syntax changes need a corpus test backed by real TS or TSX
-syntax, including JS and JSX. Non-functional changes and optimizations need
-[A/B measurements](CONTRIBUTING.md#ab-measurements) in the PR.
+review requirements. Record language behavior in [typescript-syntax](openspec/specs/typescript-syntax/spec.md).
+Syntax changes need a corpus test and a pinned compiler check or matching
+Microsoft fixture, including for JS and JSX. Non-functional changes and
+optimizations affecting the generated parser, its speed, size or memory use
+need [A/B measurements](CONTRIBUTING.md#ab-measurements) in the PR.
+Documentation-only and CI-only changes are exempt.
 
 The [test asset index](CONTRIBUTING.md#test-assets) links the expected syntax
 trees, focused examples, Microsoft fixtures and known disagreements.

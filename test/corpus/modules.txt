@@ -1,5 +1,7 @@
 ===============================
 Import phases and contextual identifiers
+:language(typescript)
+:language(tsx)
 ===============================
 
 import defer * as ns from "lib";
@@ -79,6 +81,8 @@ const view = <App module={import.source(path)} />;
 
 ===============================
 Attributes and type-only re-exports
+:language(typescript)
+:language(tsx)
 ===============================
 
 import source plugin from "./plugin.wasm"
@@ -136,6 +140,8 @@ export type { A as B } from "lib" with { "resolution-mode": "require" };
 
 ===============================
 Type literals in ambient module attributes
+:language(typescript)
+:language(tsx)
 ===============================
 
 declare module "*.data" with { type: "json" | "json5"; format?: Format } {
@@ -174,6 +180,7 @@ declare module "*.data" with { type: "json" | "json5"; format?: Format } {
 
 ===============================
 Import and export aliases in TSX
+:language(typescript)
 :language(tsx)
 ===============================
 

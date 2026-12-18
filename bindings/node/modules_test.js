@@ -2,6 +2,15 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const Parser = require('tree-sitter');
 
+// Include anonymous tokens and field names that node.toString() can omit.
+function snapshot(node) {
+  return {
+    type: node.type, named: node.isNamed, missing: node.isMissing, hasError: node.hasError,
+    start: node.startIndex, end: node.endIndex,
+    children: node.children.map((child, i) => [node.fieldNameForChild(i), snapshot(child)]),
+  };
+}
+
 for (const dialect of ['typescript', 'tsx']) {
   const language = require('./' + dialect);
 
@@ -23,7 +32,8 @@ for (const dialect of ['typescript', 'tsx']) {
     });
     const updated = parser.parse(edited, tree).rootNode;
     assert.equal(updated.hasError, false);
-    assert.equal(updated.toString(), parser.parse(edited).rootNode.toString());
+    const fresh = parser.parse(edited).rootNode;
+    assert.deepEqual(snapshot(updated), snapshot(fresh));
     const changed = updated.firstNamedChild;
     assert.equal(changed.childForFieldName('phase').text, 'source');
     assert.equal(changed.firstNamedChild.text, 'wasm');

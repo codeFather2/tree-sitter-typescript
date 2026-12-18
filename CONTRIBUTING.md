@@ -2,9 +2,11 @@
 
 The [OpenSpec requirements](openspec/specs/grammar-workflow/spec.md) apply to
 grammar work by humans and agents. For a syntax change, show a corpus tree and
-evidence of real TypeScript or TSX syntax, including inherited JS or JSX. For a
-non-functional change or optimization, put a measured A/B comparison in the PR.
-A change that does both needs both.
+a pinned-compiler check or matching Microsoft fixture in the intended dialect,
+including inherited JS or JSX. For non-functional changes and optimizations
+affecting the generated parser, its speed, size or memory use, include A/B
+results in the PR. Documentation-only and CI-only changes are exempt. Mixed
+changes need both kinds of evidence.
 
 ## Test assets
 
@@ -49,14 +51,18 @@ and `tasks`. Follow the dependencies shown by `openspec status`.
 - **proposal.md** records the base behavior, target dialects, affected capabilities and impact.
 - **specs/<capability>/spec.md** describes observable changes. Use `ADDED` for
   new requirements and the complete revised requirement under `MODIFIED` for
-  an existing one. Put syntax behavior in the relevant language capability.
-  The `grammar-workflow` capability covers contribution rules.
-- **design.md** explains the parsing choice, conflicts, scanner state, tree
-  compatibility and measurement strategy where applicable.
-- **tasks.md** links the implementation and verification steps. Mark each task
-  complete when its evidence is available.
+  an existing one. Use [typescript-syntax](openspec/specs/typescript-syntax/spec.md)
+  for TS and TSX behavior, including inherited JS and JSX. Use `grammar-workflow`
+  for contribution rules.
+- **design.md** explains decisions where applicable, such as parsing conflicts,
+  scanner state or measurement strategy. OpenSpec 1.1.1 lists design as a
+  dependency of tasks. If no design decision is needed, a short note explaining
+  why suffices to unblock that step.
+- **tasks.md** lists implementation and verification steps. Before checking
+  off a verification task, record the versions and outcome or link the results.
 
-A small delta for a syntax change might read as follows.
+For example, a future fix could add the following delta in
+`openspec/changes/fix-static-accessor/specs/typescript-syntax/spec.md`.
 
 ```md
 ## ADDED Requirements
@@ -76,24 +82,55 @@ The parser SHALL distinguish a static auto-accessor from a method named accessor
 - **THEN** the class contains a `method_definition` named `accessor`
 ```
 
+### Pure optimizations
+
+OpenSpec 1.1.1 requires a delta for strict change validation. If syntax and
+CSTs stay the same, describe a measurable parser property in
+`openspec/changes/<change-id>/specs/parser-performance/spec.md`. For a one-off
+goal, use a change-local `ADDED` requirement with the comparison and invariants.
+For example, a table-size optimization could use the following delta.
+
+```md
+## ADDED Requirements
+
+### Requirement: Compare parser source size for this change
+
+The candidate SHALL reduce total generated parser bytes while preserving accepted inputs and CSTs.
+
+#### Scenario: Regenerate both dialects
+
+- **WHEN** the base and candidate regenerate TS and TSX with the locked CLI and ABI 15
+- **THEN** the combined byte count of the two parser.c files decreases
+- **AND** corpus trees and compiler baseline entries remain unchanged
+```
+
+Keep actual measurements in the PR. For a permanent performance contract use
+normal archive. If a change also modifies syntax, include the language delta
+and keep temporary measurement goals in the proposal and tasks.
+
 ## Reproduce and test a change
 
 1. Reproduce the defect on the base revision. Reduce a Microsoft fixture to the
    smallest independent example. Record the fixture path and any virtual file
    name following `@filename`. Preserve whitespace that affects parsing.
 2. Check the example with the pinned compiler. For a supported form confirm
-   **zero syntactic diagnostics**. For a rejection or recovery case identify
-   the syntax boundary. A type error, unresolved import or later grammar check
+   **zero syntactic diagnostics**. For rejection or recovery include the
+   nearest valid form as a counterexample. A type error, unresolved import or later grammar check
    alone does not establish a syntax error.
 3. Add a named corpus example with the expected CST. Test the competing
-   interpretation for ambiguous syntax. Use both language markers if the
-   expectation is shared. Write separate cases if the trees differ.
+   interpretation for ambiguous syntax. Every shared case requires both
+   `:language(typescript)` and `:language(tsx)`. For different expectations
+   write separate cases with just the matching marker. For example, `<A>b;`
+   is a TS assertion and `<A />` is TSX. An unmarked case runs only once.
+   Some [historical corpus cases](openspec/changes/archive/2026-12-18-clarify-grammar-review/tasks.md#existing-corpus-limitations)
+   pass Tree-sitter tests despite syntax errors in the pinned compiler.
 4. Edit [shared rules](common/define-grammar.js), the appropriate dialect entry
    point or [scanner](common/scanner.h). Regenerate and rebuild before checking
    the change. Review the expected tree instead of accepting bulk snapshot edits.
 5. Check affected fields and captures in Node tests. For scanner or ambiguity
-   changes, edit the original tree, parse with that tree, and compare the result
-   to a fresh parse of the final text, including error status and relevant fields.
+   changes, call `oldTree.edit(edit)`, then compare `parser.parse(finalText, oldTree)`
+   with `parser.parse(finalText)`. The resulting CSTs must match, including
+   anonymous tokens, field names and `hasError`. Object identity is irrelevant.
    Document any incompatible CST changes and update affected queries.
 
 For example, the following commands exercise the syntax in Microsoft's
@@ -154,26 +191,28 @@ npm run test:differential -- --baseline test/differential/microsoft.txt "$cases/
 ```
 
 The baseline check prints added and removed entries. Review each path,
-direction and virtual file. Confirm the intended tree for a resolved case and
-remove that entry with the fix. Obtain separate approval for new disagreements,
-even when the total falls. Repeat the check against the reviewed baseline.
+direction and virtual file. Explain each removal and link a test confirming
+the intended tree or recovery. A project maintainer must explicitly approve
+each new disagreement before it enters the baseline, even when the total falls.
+Record or link the decision and the affected paths in the PR. Repeat the
+check against the reviewed baseline.
 The runner compares acceptance. For example, a declaration parsed as an
 assignment can pass this check and still have the wrong CST.
 
-Include the generated changes under `typescript/src` and `tsx/src`. After staging
-the intended output or from a clean candidate checkout, verify regeneration.
+Commit the generated changes under `typescript/src` and `tsx/src`. From a clean
+checkout of the candidate, compare regenerated files with that commit.
 
 ```sh
 npm run generate
-git diff --exit-code -- typescript/src tsx/src
-git status --short --untracked-files=all -- typescript/src tsx/src
+git diff --exit-code HEAD -- typescript/src tsx/src
+test -z "$(git ls-files --others --exclude-standard -- typescript/src tsx/src)" || exit 1
 for dialect in typescript tsx; do
   grep -qx '#define LANGUAGE_VERSION 15' "$dialect/src/parser.c" || exit 1
 done
 ```
 
-Expect no unstaged differences or untracked generated files. Review staged
-changes separately, especially both `node-types.json` files.
+Expect no differences from the committed files or new untracked generated
+files. Review both `node-types.json` files against the base revision.
 
 ## A/B measurements
 
@@ -200,21 +239,26 @@ For timing and other variable metrics, report the median of at least five
 measured runs per variant after warm-up. Alternate A and B when possible.
 For deterministic metrics, one comparison per variant suffices, for example
 `wc -c typescript/src/parser.c tsx/src/parser.c` for source size. Report
-`100 × (B − A) / A` and whether the change is beneficial. If A is zero, report
-the absolute difference. Use an edit workload for incremental performance.
+`100 × (B − A) / A` only for nonzero A. When A is zero, report `B − A` in
+the original units instead. State whether the change is beneficial. Use an
+edit workload for incremental performance.
 
 ## Review and archive
 
 Summarize evidence in the [PR template](.github/pull_request_template.md).
 Update tasks, validate the change and resolve any remaining review items.
-After implementation and verification, archive the completed change and review
-the resulting updates to `openspec/specs/`. For a new capability, fill in the
-generated Purpose section before the final validation.
+After implementation and verification, validate the change before archiving it.
 
 ```sh
 openspec status --change "$change"
 openspec validate "$change" --strict --no-interactive
-openspec archive "$change"
-# Review the updated specs and complete any new Purpose section.
-openspec validate --all --strict --no-interactive
 ```
+
+- For permanent requirements, including all syntax changes, run
+  `openspec archive "$change"`. Review `openspec/specs/` and complete the
+  generated Purpose section for any new capability.
+- Only when **all** deltas are temporary measurement goals, run
+  `openspec archive "$change" --skip-specs`. This preserves the experiment
+  in the archive without updating current requirements.
+
+Finish with `openspec validate --all --strict --no-interactive`.
