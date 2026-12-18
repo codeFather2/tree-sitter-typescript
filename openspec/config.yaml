@@ -1,0 +1,20 @@
+schema: spec-driven
+
+context: |
+  This project ships standalone Tree-sitter grammars for TypeScript and TSX.
+  Both target language ABI 15 and share common/define-grammar.js and common/scanner.h.
+  Use the TypeScript compiler pinned in package-lock.json as the syntax reference.
+  Distinguish acceptance, CST structure and diagnostics reported during checking.
+  Read AGENTS.md, CONTRIBUTING.md and openspec/specs/grammar-workflow/spec.md.
+  The differential test assets and the Microsoft checkout instructions are in test/differential/.
+
+rules:
+  proposal:
+    - Identify affected dialects, the base behavior and whether the change affects syntax, non-functional properties or both.
+  specs:
+    - Use observable scenarios with actual source snippets for syntax and the expected CST nodes and fields.
+    - For non-functional changes describe the property to measure and the behavior to preserve.
+  design:
+    - Explain relevant ambiguities, scanner state, incremental parsing and compatibility with existing queries.
+  tasks:
+    - Include the applicable corpus, compiler, generation, incremental and A/B checks from the grammar workflow.

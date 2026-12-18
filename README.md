@@ -56,6 +56,17 @@ use a `call_expression` whose `function` is an `import_phase_expression` with a
 
 ## Development
 
+Start with the [contributor guide](CONTRIBUTING.md) and [agent instructions](AGENTS.md).
+The [OpenSpec workflow](openspec/specs/grammar-workflow/spec.md) defines the
+review requirements. Syntax changes need a corpus test backed by real TS or TSX
+syntax, including JS and JSX. Non-functional changes and optimizations need
+[A/B measurements](CONTRIBUTING.md#ab-measurements) in the PR.
+
+The [test asset index](CONTRIBUTING.md#test-assets) links the expected syntax
+trees, focused examples, Microsoft fixtures and known disagreements.
+The [verification checklist](CONTRIBUTING.md#verification) covers the full
+compiler comparison and ABI checks.
+
 Use Node.js 22, npm, Python and a C/C++ toolchain. From the repository root run
 
 ```sh
@@ -67,8 +78,6 @@ npm run test:differential
 
 After changing [the shared grammar](common/define-grammar.js), run `npm run generate`
 and `npm run build:node` before testing. Commit both dialects' generated sources.
-The [differential test guide](test/differential/README.md) explains how to reproduce
-the Microsoft corpus comparison and review known differences.
 
 ## Node.js bindings
 
