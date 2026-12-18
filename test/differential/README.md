@@ -14,7 +14,13 @@ expectations.
 For every file both parsers accept, the [structural check](resources.mjs)
 compares TypeScript resource lists with Tree-sitter `using_declaration` nodes.
 It checks declaration context, disposal mode, ordered bindings and the spans
-of names, types and values. Ranges use UTF-16 offsets and exclude trailing
+of names, types and values. It checks the anonymous resource keywords, loop
+roles, combined export and ambient wrappers, and the initializer's outer
+shape. Follow the operand or callee through `await`, calls, construction,
+property and index access, non-null assertions, parentheses and postfix
+updates. At a binary expression compare the operator. Other unmapped shapes
+share a fallback category. This projection does not compare the entire AST.
+Ranges use UTF-16 offsets and exclude trailing
 semicolons. A missing, extra or changed list fails the run independently of
 the syntax baseline. Files with no resource declarations guard against false
 positives. Recovery trees are checked in the [corpus](../corpus/resources.txt).
@@ -80,3 +86,44 @@ during semantic checking, while the grammar rejects them during parsing.
 The grammar also accepts legacy import assertions for existing projects.
 Use the [corpus tests](../corpus/modules.txt) for tree structure and the
 [Node tests](../../bindings/node/modules_test.js) for phase fields, queries and edits.
+
+## Compare CSTs across revisions
+
+Changes to shared grammar rules or scanners require this check in addition
+to the compiler comparison. Use the same Node installation and the pinned
+`cases` directory above. Set `base` to the reviewed base commit (for a PR,
+the merge base with its target branch). Build both revisions from clean
+committed sources and run the candidate's comparison tool from its root.
+After `npm ci`, build the candidate first. Reuse its locked build dependencies
+for the base in a temporary subdirectory. This works even for older revisions
+without a `build:node` script. Rebuilding the candidate clears `build/`, so
+save the report before the next rebuild.
+
+```sh
+base=$(git merge-base HEAD origin/master)
+git rev-parse "$base" HEAD
+node --version
+node -p "require('tree-sitter/package.json').version"
+npm run build:node || exit 1
+snapshot=$(mktemp -d "$PWD/build/cst-base.XXXXXX")
+git archive "$base" -- binding.gyp bindings/node common typescript/src tsx/src | tar -xf - -C "$snapshot"
+npm run build:node -- --directory="$snapshot" || exit 1
+npm run --silent test:cst -- --base "$snapshot" \
+  "$cases/compiler" "$cases/conformance" > build/cst-changes.jsonl
+```
+
+The [runner](compare-cst.mjs) loads both local release bindings in the same
+Tree-sitter runtime. It uses the [same virtual sources](sources.mjs) and
+dialect selection as the compiler check, including files with syntax errors.
+It walks ordered children, comparing depth, node type, named and missing
+flags, fields and UTF-16 ranges, including comments and anonymous tokens.
+The same input and ranges imply identical token text. It checks `hasError`
+and reports the first difference per changed virtual path, including the
+parent and error status on both sides.
+
+Exit 0 means identical trees. Exit 1 with a complete `CST` summary means
+differences need review. A missing summary, empty input or load failure
+invalidates the run. Check the file count against the compiler comparison.
+Link the report or list the changed paths and explain each category of
+change in the PR. Inspect the full trees for those paths and add tests for
+unexpected changes. Do not copy tree differences into `microsoft.txt`.

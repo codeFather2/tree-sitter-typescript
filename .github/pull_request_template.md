@@ -39,8 +39,11 @@
 - [ ] Regenerated files match committed `typescript/src` and `tsx/src` with the locked CLI and ABI 15
 - [ ] Rebuilt the Node binding and ran lint, corpus, Node and focused differential checks
 - [ ] Ran both pinned Microsoft suites and reviewed individual baseline additions and removals
+- [ ] For shared grammar or scanner changes, ran `npm run test:cst` including recovery on both Microsoft suites, linked changed paths and explained each kind of difference
 - [ ] Explained each removed case and linked a test confirming its intended CST or recovery
 - [ ] Recorded or linked explicit project maintainer approval for every new baseline entry
 - [ ] Recorded verification results in OpenSpec tasks and ran strict validation
 
-<!-- Summarize results, changed baseline entries and any checks that could not run. -->
+<!-- Include base and candidate revisions, versions, commands, coverage and
+     regression tests. Explain changes to comments, fields, tokens, ranges
+     and error status. Record any checks that could not run. -->

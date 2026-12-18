@@ -1,11 +1,12 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join, relative, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import Parser from 'tree-sitter';
 import { version } from 'typescript';
 import { API, JsxEmit, ModuleKind, ScriptTarget } from 'typescript/sync';
 import languages from '../../bindings/node/index.js';
+import { sources } from './sources.mjs';
 import { valid, invalid } from './modules.mjs';
 import * as resourceCases from './resource-cases.mjs';
 import { compilerResources, treeResources, resourceDifferences } from './resources.mjs';
@@ -40,29 +41,6 @@ function* examples() {
       }
     }
   }
-}
-
-function* sources(root, dir = root) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name !== 'node_modules' && !entry.name.startsWith('.')) yield* sources(root, path);
-    } else if (entry.isFile() && extension(path)) {
-      const name = basename(root) + '/' + relative(root, path).replaceAll('\\', '/');
-      const text = readFileSync(path, 'utf8').replace(/^\uFEFF/, '');
-      // Microsoft test cases can embed multiple files, including non-TS files.
-      const parts = text.split(/^[ \t]*\/\/[ \t]*@filename:[ \t]*([^\r\n]+)\r?\n/im);
-      if (parts.length === 1) yield { name, ext: extension(name), text };
-      for (let i = 1; i < parts.length; i += 2) {
-        const file = parts[i].trim();
-        if (extension(file)) yield { name: name + '#' + file, ext: extension(file), text: parts[i + 1] };
-      }
-    }
-  }
-}
-
-function extension(name) {
-  return name.match(/\.(d\.[mc]?ts|[mc]?ts|tsx)$/i)?.[1].toLowerCase();
 }
 
 const differences = [];

@@ -59,6 +59,7 @@
     "test": "node --test bindings/node/*_test.js test/differential/*.test.mjs",
     "generate": "npm run build --prefix typescript && npm run build --prefix tsx",
     "test:differential": "node test/differential/run.mjs",
+    "test:cst": "node test/differential/compare-cst.mjs",
     "build:node": "node-gyp rebuild",
     "test:corpus": "tree-sitter test -r"
   },

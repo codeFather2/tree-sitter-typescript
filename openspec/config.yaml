@@ -19,5 +19,6 @@ rules:
   design:
     - Where applicable, explain ambiguities, scanner state, incremental parsing and query compatibility.
   tasks:
+    - For shared grammar or scanner changes compare base and candidate CSTs on both pinned Microsoft suites, including recovery. Record changed paths and explain each kind of difference.
     - Include the applicable corpus, compiler, generation and incremental checks. Record results before closing tasks.
     - Include A/B evidence for non-functional work affecting the generated parser, speed, size or memory. Exempt documentation-only and CI-only work.

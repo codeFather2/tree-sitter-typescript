@@ -49,6 +49,10 @@ individual baseline entries. Explain each removal and link a test confirming
 the intended tree or recovery. Obtain explicit project maintainer approval
 for every new disagreement before adding it to the baseline. Record the
 decision in the PR.
+For changes to shared grammar rules or the scanner, also [compare base and
+candidate CSTs](test/differential/README.md#compare-csts-across-revisions)
+on both pinned Microsoft suites, including recovery trees. Record changed
+paths and explain each kind of change even if the syntax baseline is identical.
 Report any checks that could not run and the reason.
 
 Update OpenSpec tasks, validate with `openspec validate --all --strict --no-interactive`

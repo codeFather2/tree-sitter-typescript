@@ -206,7 +206,15 @@ each new disagreement before it enters the baseline, even when the total falls.
 Record or link the decision and the affected paths in the PR. Repeat the
 check against the reviewed baseline.
 The runner compares acceptance and [resource declaration structure](test/differential/README.md#compare-resource-declarations).
-Other constructs still require separate CST checks.
+
+For **any change to shared rules or the scanner**, also run the
+[base-to-candidate CST comparison](test/differential/README.md#compare-csts-across-revisions)
+on both Microsoft suites. Include recovery trees and files accepted by both
+parsers. Record revisions, tool versions, commands, total coverage and changed
+virtual paths in the PR or linked evidence. Explain every kind of change,
+including comment movement and range changes. Investigate unexpected changes
+and cover them with regression tests before merging. An unchanged acceptance
+baseline alone cannot detect a change in operator precedence.
 
 Commit the generated changes under `typescript/src` and `tsx/src`. From a clean
 checkout of the candidate, compare regenerated files with that commit.
