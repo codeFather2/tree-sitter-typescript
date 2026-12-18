@@ -45,13 +45,15 @@ documentation and specifications are in English.
 
 Run the [full checklist](CONTRIBUTING.md#verification), including lint, corpus,
 Node, focused and full Microsoft tests, ABI and regeneration checks. Compare
-individual baseline entries. Explain each removal and confirm the intended tree
-or recovery. Obtain explicit project maintainer approval for every new disagreement
-before adding it to the baseline. Record the decision in the PR.
+individual baseline entries. Explain each removal and link a test confirming
+the intended tree or recovery. Obtain explicit project maintainer approval
+for every new disagreement before adding it to the baseline. Record the
+decision in the PR.
 Report any checks that could not run and the reason.
 
 Update OpenSpec tasks, validate with `openspec validate --all --strict --no-interactive`
 and follow the [PR template](.github/pull_request_template.md). Follow the
 [archive instructions](CONTRIBUTING.md#review-and-archive) for permanent and
-one-off requirements. Feature branch checks are manual. A tag push creates
+one-off requirements. Record follow-up evidence in the new change and leave
+previous archives intact. Feature branch checks are manual. A tag push creates
 a GitHub Release, so a tag is unnecessary for testing.

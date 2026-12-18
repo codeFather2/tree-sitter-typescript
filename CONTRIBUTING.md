@@ -21,8 +21,9 @@ changes need both kinds of evidence.
 
 ## Start an OpenSpec change
 
-Use Node.js 22, npm, Python and a C/C++ toolchain. Run `npm ci` at the repository
-root. The lockfile supplies TypeScript, the Tree-sitter CLI and the JS grammar.
+Use Node.js 22 to match the [compatibility workflow](.github/workflows/differential.yml).
+Install npm, Python and a C/C++ toolchain. Run `npm ci` at the repository root.
+The lockfile supplies TypeScript, the Tree-sitter CLI and the JS grammar.
 Use the [OpenSpec CLI](https://github.com/Fission-AI/OpenSpec) with the checked-in
 [configuration](openspec/config.yaml). These commands were tested with OpenSpec
 1.1.1. With no global installation, substitute
@@ -121,7 +122,8 @@ and keep temporary measurement goals in the proposal and tasks.
    interpretation for ambiguous syntax. Every shared case requires both
    `:language(typescript)` and `:language(tsx)`. For different expectations
    write separate cases with just the matching marker. For example, `<A>b;`
-   is a TS assertion and `<A />` is TSX. An unmarked case runs only once.
+   is a TS assertion and `<A />` is TSX. An unmarked case runs only once,
+   using the active grammar, which can depend on test order.
    Some [historical corpus cases](openspec/changes/archive/2026-12-18-clarify-grammar-review/tasks.md#existing-corpus-limitations)
    pass Tree-sitter tests despite syntax errors in the pinned compiler.
 4. Edit [shared rules](common/define-grammar.js), the appropriate dialect entry
@@ -132,6 +134,13 @@ and keep temporary measurement goals in the proposal and tasks.
    with `parser.parse(finalText)`. The resulting CSTs must match, including
    anonymous tokens, field names and `hasError`. Object identity is irrelevant.
    Document any incompatible CST changes and update affected queries.
+
+**Why both markers matter.** With this repository's [grammar configuration](tree-sitter.json),
+Tree-sitter CLI 0.26.6 [starts with TypeScript](https://github.com/tree-sitter/tree-sitter/blob/v0.26.6/crates/cli/src/main.rs#L1303-L1321).
+After a case it [resets to the first language by name](https://github.com/tree-sitter/tree-sitter/blob/v0.26.6/crates/cli/src/test.rs#L1057-L1060).
+That is `flow`, which loads the TSX parser here. An unmarked assertion such
+as `<A>b;` can therefore pass alone and fail after another case. Explicit
+markers make each test independent of the run order.
 
 For example, the following commands exercise the syntax in Microsoft's
 [deferred namespace import fixture](https://github.com/microsoft/TypeScript/blob/715a8bf8d11b6ffac48be74167ea8caefa09e7a7/tsc/testdata/tests/cases/conformance/importDefer/importDeferNamespace.ts).
@@ -246,8 +255,9 @@ edit workload for incremental performance.
 ## Review and archive
 
 Summarize evidence in the [PR template](.github/pull_request_template.md).
-Update tasks, validate the change and resolve any remaining review items.
-After implementation and verification, validate the change before archiving it.
+Record the environment and results in the current change's tasks. For later
+corrections or reruns, reference the earlier change in a new record and leave
+the archived files intact. Resolve review items and validate before archiving.
 
 ```sh
 openspec status --change "$change"
@@ -256,7 +266,8 @@ openspec validate "$change" --strict --no-interactive
 
 - For permanent requirements, including all syntax changes, run
   `openspec archive "$change"`. Review `openspec/specs/` and complete the
-  generated Purpose section for any new capability.
+  generated Purpose section for any new capability. Check the blank lines
+  around `## Requirements` after archiving.
 - Only when **all** deltas are temporary measurement goals, run
   `openspec archive "$change" --skip-specs`. This preserves the experiment
   in the archive without updating current requirements.

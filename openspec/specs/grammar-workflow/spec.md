@@ -4,8 +4,10 @@
 
 Define how contributors demonstrate that a TypeScript or TSX grammar change
 parses real syntax, preserves the expected tree and meets its measurable goals.
-The [contributor guide](../../../CONTRIBUTING.md) provides the commands and fixtures.
+The [contributor guide](../../../CONTRIBUTING.md) lists commands and fixtures.
+
 ## Requirements
+
 ### Requirement: OpenSpec change records
 
 Contributors, including agents, SHALL use the OpenSpec spec-driven workflow for
@@ -114,7 +116,7 @@ focused differential tests and the full pinned Microsoft comparison. A project
 maintainer SHALL explicitly approve each new disagreement before it enters the
 baseline. The PR SHALL identify the affected cases and record or link the
 maintainer's decision. For each resolved disagreement, the contributor SHALL
-explain the removal and confirm the intended CST or error recovery.
+explain the removal and confirm the intended CST or error recovery with a test.
 
 #### Scenario: The total stays constant while one case regresses
 
@@ -126,10 +128,11 @@ explain the removal and confirm the intended CST or error recovery.
 
 Contributors SHALL include A/B results in the PR for non-functional changes or
 optimizations affecting the generated parser, its speed, size or memory use.
-Documentation-only and CI-only changes are exempt. The comparison SHALL use identical inputs for A
-and B. The PR SHALL identify both revisions, environment, tool versions, inputs,
-commands, units and measured values. It SHALL report relative change as a
-percentage when A is nonzero and absolute change in the original units when A is zero.
+Documentation-only and CI-only changes are exempt. The comparison SHALL use
+identical inputs for A and B. The PR SHALL identify both revisions, environment,
+tool versions, inputs, commands, units and measured values. It SHALL report
+relative change as a percentage when A is nonzero and absolute change in the
+original units when A is zero.
 
 #### Scenario: Timing or memory is measured
 

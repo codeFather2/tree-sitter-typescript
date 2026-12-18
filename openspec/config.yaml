@@ -5,7 +5,8 @@ context: |
   Both target language ABI 15 and share common/define-grammar.js and common/scanner.h.
   Use the TypeScript compiler pinned in package-lock.json as the syntax reference.
   Distinguish acceptance, CST structure and diagnostics reported during checking.
-  Read AGENTS.md, CONTRIBUTING.md and openspec/specs/grammar-workflow/spec.md.
+  Read AGENTS.md, CONTRIBUTING.md, openspec/specs/grammar-workflow/spec.md
+  and openspec/specs/typescript-syntax/spec.md.
   The typescript-syntax capability covers TS and TSX, including inherited JS and JSX.
   The differential test assets and the Microsoft checkout instructions are in test/differential/.
 
